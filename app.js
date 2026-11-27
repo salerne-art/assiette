@@ -343,6 +343,8 @@ async function ocr(file, out, msg){
 $('#ing-photo').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   $('#ing-panel').open = true;
+  $('#ing-msg').textContent = T('Lecture de la photo… (la première fois, cela peut prendre une minute)');
+  try { $('#ing-panel').scrollIntoView({behavior: 'smooth', block: 'start'}); } catch(err){ $('#ing-panel').scrollIntoView(); }
   if (await ocr(f, $('#ing-text'), $('#ing-msg'))) analyseIngredients();
   e.target.value = '';
 });
