@@ -5,12 +5,14 @@
    Étiquettes : H contient de l'histamine · L libérateur · D bloqueur de DAO (« B » chez la SIGHI)
                 A autres amines · F fermenté · P fraîcheur décisive (« H! » chez la SIGHI) · C maturé, affiné */
 window.SIGHI_EDITION = "29 août 2024";
+/* Adresse qui reçoit les avis des testeurs (laisser vide pour masquer le bouton) */
+window.CONTACT_EMAIL = "justeuneassiette@gmail.com";
 
 window.FOODS = [
   // Légumes
   {n:"Tomate", k:["tomate","concentre de tomate","coulis de tomate","puree de tomate","ketchup","sauce tomate"], l:2, sg:2, t:"HL", g:"Légumes", note:"Le concentré, le coulis et le ketchup sont plus concentrés que la tomate fraîche."},
   {n:"Épinard", k:["epinard"], l:2, sg:2, t:"", g:"Légumes"},
-  {n:"Aubergine", k:["aubergine"], l:2, sg:2, t:"H", g:"Légumes"},
+  {n:"Aubergine", u:1, k:["aubergine"], l:2, sg:2, t:"H", g:"Légumes"},
   {n:"Avocat", k:["avocat"], l:2, sg:2, t:"HL", g:"Légumes"},
   {n:"Champignons", k:["champignon","cepe","girolle"], l:2, sg:2, t:"", g:"Légumes"},
   {n:"Choucroute", k:["choucroute","chou fermente"], l:3, sg:3, t:"HF", g:"Légumes"},
@@ -27,12 +29,12 @@ window.FOODS = [
   {n:"Betterave", k:["betterave"], l:0, sg:0, t:"", g:"Légumes"},
   {n:"Oignon", k:["oignon"], l:1, sg:1, t:"L", g:"Légumes"},
   {n:"Ail", k:["ail"], l:1, sg:1, t:"", g:"Légumes"},
-  {n:"Poireau", k:["poireau"], l:1, sg:1, t:"", g:"Légumes"},
+  {n:"Poireau", u:1, k:["poireau"], l:1, sg:1, t:"", g:"Légumes"},
   {n:"Haricot vert", k:["haricot vert"], l:1, sg:1, t:"", g:"Légumes"},
   {n:"Petits pois", k:["petit pois","petits pois"], l:1, sg:1, t:"", g:"Légumes"},
   // Légumineuses
-  {n:"Lentilles", k:["lentille"], l:2, sg:2, t:"", g:"Légumineuses"},
-  {n:"Pois chiches", k:["pois chiche","houmous"], l:2, sg:2, t:"", g:"Légumineuses"},
+  {n:"Lentilles", k:["farine de lentille","lentille"], l:2, sg:2, t:"", g:"Légumineuses"},
+  {n:"Pois chiches", k:["farine de pois chiche","pois chiche","houmous"], l:2, sg:2, t:"", g:"Légumineuses"},
   {n:"Haricots secs", k:["haricot rouge","haricot blanc","haricot noir","flageolet","legumineuses"], l:2, sg:2, t:"L", g:"Légumineuses"},
   {n:"Soja, tofu", k:["soja","tofu","farine de soja"], l:2, sg:2, t:"", g:"Légumineuses"},
   {n:"Sauce soja", k:["sauce soja","tamari"], l:3, sg:3, t:"F", g:"Légumineuses"},
@@ -43,7 +45,7 @@ window.FOODS = [
   {n:"Framboise", k:["framboise"], l:2, sg:2, t:"", g:"Fruits"},
   {n:"Orange", k:["orange","jus d orange","mandarine","clementine"], l:3, sg:3, t:"AL", g:"Fruits", note:"Mandarine et clémentine sont classées ici par prudence, comme l'orange."},
   {n:"Citron, pamplemousse", k:["citron","citron vert","pamplemousse","jus de citron"], l:2, sg:2, t:"AL", g:"Fruits"},
-  {n:"Kiwi", k:["kiwi"], l:2, sg:2, t:"L", g:"Fruits"},
+  {n:"Kiwi", u:1, k:["kiwi"], l:2, sg:2, t:"L", g:"Fruits"},
   {n:"Ananas", k:["ananas"], l:2, sg:2, t:"AL", g:"Fruits"},
   {n:"Papaye", k:["papaye"], l:2, sg:2, t:"AL", g:"Fruits"},
   {n:"Banane", k:["banane"], l:2, sg:2, t:"A", g:"Fruits", note:"Plus elle est mûre, plus elle est riche en amines."},
@@ -52,12 +54,12 @@ window.FOODS = [
   {n:"Raisins secs, dattes", k:["raisin sec","datte","fruits secs","abricot sec","figue seche"], l:0, sg:0, t:"", g:"Fruits", note:"Bien tolérés en eux-mêmes, mais souvent traités aux sulfites : regardez l'étiquette."},
   {n:"Pomme", k:["pomme"], l:0, sg:0, t:"", g:"Fruits"},
   {n:"Myrtille", k:["myrtille"], l:0, sg:0, t:"", g:"Fruits"},
-  {n:"Melon", k:["melon"], l:0, sg:0, t:"", g:"Fruits"},
+  {n:"Melon", u:1, k:["melon"], l:0, sg:0, t:"", g:"Fruits"},
   {n:"Abricot", k:["abricot"], l:0, sg:0, t:"", g:"Fruits"},
   {n:"Cerise", k:["cerise"], l:0, sg:0, t:"", g:"Fruits"},
-  {n:"Raisin", k:["raisin"], l:0, sg:0, t:"", g:"Fruits"},
-  {n:"Mangue", k:["mangue"], l:1, sg:1, t:"", g:"Fruits"},
-  {n:"Pastèque", k:["pasteque"], l:1, sg:1, t:"", g:"Fruits"},
+  {n:"Raisin", u:1, k:["raisin"], l:0, sg:0, t:"", g:"Fruits"},
+  {n:"Mangue", u:1, k:["mangue"], l:1, sg:1, t:"", g:"Fruits"},
+  {n:"Pastèque", u:1, k:["pasteque"], l:1, sg:1, t:"", g:"Fruits"},
   {n:"Noix de coco", k:["noix de coco","lait de coco","coco"], l:1, sg:1, t:"", g:"Fruits à coque", note:"L'huile de coco, elle, est bien tolérée."},
   {n:"Huile de coco", k:["huile de coco","graisse de coco"], l:0, sg:0, t:"", g:"Fruits à coque"},
   // Fruits à coque et graines
@@ -71,35 +73,35 @@ window.FOODS = [
   {n:"Poisson très frais", k:["poisson","cabillaud","colin","merlu","sole","truite","dorade","bar","lieu","saumon"], l:1, sg:0, t:"P", g:"Poissons", note:"La SIGHI le note 0 s'il est pêché du jour ou surgelé dès la pêche. L'appli reste plus prudente, car en magasin la fraîcheur est rarement certaine."},
   {n:"Thon, anchois", k:["thon","anchois"], l:3, sg:3, t:"HA", g:"Poissons"},
   {n:"Maquereau, sardine, hareng", k:["maquereau","sardine","hareng"], l:3, sg:null, t:"HP", g:"Poissons", note:"Absents de la liste SIGHI : classés comme le thon, car ils forment très vite de l'histamine."},
-  {n:"Poisson fumé ou mariné", k:["saumon fume","poisson fume","truite fumee","surimi","rollmops"], l:3, sg:3, t:"H", g:"Poissons", note:"Note SIGHI : 3 pour le poisson fumé en général, 2 pour le saumon fumé."},
+  {n:"Poisson fumé ou mariné", u:1, k:["saumon fume","poisson fume","truite fumee","surimi","rollmops"], l:3, sg:3, t:"H", g:"Poissons", note:"Note SIGHI : 3 pour le poisson fumé en général, 2 pour le saumon fumé."},
   {n:"Fruits de mer", k:["crevette","moule","huitre","crabe","homard","calamar","fruits de mer","coquillage","saint jacques"], l:2, sg:2, t:"LP", g:"Poissons"},
   // Viandes
   {n:"Bœuf, veau, volaille frais", k:["boeuf","veau","agneau","viande","poulet","dinde","canard","volaille"], l:0, sg:0, t:"P", g:"Viandes", note:"Fraîche et cuite rapidement."},
-  {n:"Porc frais", k:["porc"], l:1, sg:1, t:"P", g:"Viandes"},
+  {n:"Porc frais", u:1, k:["porc"], l:1, sg:1, t:"P", g:"Viandes"},
   {n:"Viande hachée", k:["viande hachee","steak hache"], l:2, sg:2, t:"AP", g:"Viandes", note:"Note SIGHI : 2 si préemballée ou en libre-service, 0 si hachée devant vous et mangée aussitôt."},
   {n:"Jambon cuit", k:["jambon cuit","jambon blanc","blanc de poulet","blanc de dinde"], l:1, sg:null, t:"P", g:"Viandes", note:"Absent de la liste SIGHI. À consommer dès l'ouverture."},
-  {n:"Saucisses", k:["saucisse","merguez","knack","chipolata","cervelas"], l:2, sg:2, t:"H", g:"Viandes"},
-  {n:"Charcuterie sèche ou affinée", k:["saucisson","chorizo","jambon cru","jambon sec","salami","coppa","pancetta","bresaola","rosette","lardon","bacon","pepperoni"], l:3, sg:3, t:"HAC", g:"Viandes", note:"C'est la maturation qui crée l'histamine."},
+  {n:"Saucisses", u:1, k:["saucisse","merguez","knack","chipolata","cervelas"], l:2, sg:2, t:"H", g:"Viandes"},
+  {n:"Charcuterie sèche ou affinée", u:1, k:["saucisson","chorizo","jambon cru","jambon sec","salami","coppa","pancetta","bresaola","rosette","lardon","bacon","pepperoni"], l:3, sg:3, t:"HAC", g:"Viandes", note:"C'est la maturation qui crée l'histamine."},
   {n:"Abats", k:["foie","rognon","abats"], l:2, sg:2, t:"LP", g:"Viandes"},
   // Œufs et laitages
   {n:"Œuf entier", k:["oeuf","oeufs entiers"], l:1, sg:1, t:"L", g:"Œufs et laitages", note:"Le blanc est un léger libérateur ; le jaune seul est bien toléré."},
   {n:"Jaune d'œuf", k:["jaune d oeuf"], l:0, sg:0, t:"", g:"Œufs et laitages"},
-  {n:"Lait", k:["lait","lait entier","lait ecreme","lait en poudre"], l:0, sg:0, t:"", g:"Œufs et laitages"},
+  {n:"Lait", u:1, k:["lait","lait entier","lait ecreme","lait en poudre"], l:0, sg:0, t:"", g:"Œufs et laitages"},
   {n:"Crème liquide", k:["creme liquide","creme"], l:0, sg:0, t:"", g:"Œufs et laitages"},
   {n:"Beurre doux", k:["beurre"], l:0, sg:0, t:"", g:"Œufs et laitages", note:"Le beurre de baratte ou cultivé est noté 1."},
   {n:"Fromages frais", k:["mozzarella","ricotta","mascarpone","fromage frais","fromage blanc","burrata","faisselle"], l:0, sg:0, t:"", g:"Œufs et laitages"},
-  {n:"Yaourt nature", k:["yaourt","yogourt","ferments lactiques","skyr"], l:1, sg:1, t:"HF", g:"Œufs et laitages"},
+  {n:"Yaourt nature", u:1, k:["yaourt","yogourt","ferments lactiques","skyr"], l:1, sg:1, t:"HF", g:"Œufs et laitages"},
   {n:"Crème fraîche, babeurre", k:["creme fraiche","creme epaisse","creme aigre","babeurre","lait ribot"], l:1, sg:1, t:"HF", g:"Œufs et laitages"},
   {n:"Kéfir", k:["kefir","lait fermente"], l:1, sg:1, t:"HAF", g:"Œufs et laitages"},
-  {n:"Fromages à pâte molle ou persillée", k:["camembert","brie","roquefort","fromage bleu","bleu d auvergne","cheddar","fromage a pate molle"], l:2, sg:2, t:"HAC", g:"Œufs et laitages"},
+  {n:"Fromages à pâte molle ou persillée", u:1, k:["camembert","brie","roquefort","fromage bleu","bleu d auvergne","cheddar","fromage a pate molle"], l:2, sg:2, t:"HAC", g:"Œufs et laitages"},
   {n:"Fromages à pâte dure, bien affinés", k:["parmesan","comte","emmental","gruyere","beaufort","fromage","gouda vieux","mimolette"], l:3, sg:3, t:"HAC", g:"Œufs et laitages", note:"Plus l'affinage est long, plus la teneur monte. Le gouda jeune est noté 0."},
   // Céréales
   {n:"Riz", k:["riz","farine de riz"], l:0, sg:0, t:"", g:"Céréales"},
-  {n:"Avoine", k:["avoine","flocons d avoine"], l:0, sg:0, t:"", g:"Céréales"},
+  {n:"Avoine", k:["farine d avoine","avoine","flocons d avoine"], l:0, sg:0, t:"", g:"Céréales"},
   {n:"Millet, quinoa", k:["millet","quinoa"], l:0, sg:0, t:"", g:"Céréales"},
-  {n:"Maïs", k:["amidon de mais","farine de mais","mais doux","polenta"], l:0, sg:0, t:"", g:"Céréales"},
-  {n:"Blé, pâtes", k:["farine de ble","ble","pates","semoule","farine"], l:1, sg:1, t:"", g:"Céréales"},
-  {n:"Sarrasin", k:["sarrasin","ble noir","galette de sarrasin"], l:2, sg:2, t:"", g:"Céréales", note:"La SIGHI signale des données incomplètes ; les galettes bretonnes sont concernées."},
+  {n:"Maïs", u:1, k:["amidon de mais","farine de mais","mais doux","polenta"], l:0, sg:0, t:"", g:"Céréales"},
+  {n:"Blé, pâtes", u:1, k:["farine de ble","ble","pates","semoule","farine"], l:1, sg:1, t:"", g:"Céréales"},
+  {n:"Sarrasin", u:1, k:["farine de sarrasin","sarrasin","ble noir","galette de sarrasin"], l:2, sg:2, t:"", g:"Céréales", note:"La SIGHI signale des données incomplètes ; les galettes bretonnes sont concernées."},
   {n:"Germe de blé", k:["germe de ble"], l:2, sg:2, t:"AL", g:"Céréales"},
   {n:"Levure de boulanger", k:["levure"], l:0, sg:0, t:"", g:"Céréales"},
   {n:"Levain", k:["levain"], l:1, sg:null, t:"F", g:"Céréales", note:"Pas de note SIGHI propre. Fermentation longue : à tester avec prudence selon votre tolérance."},
@@ -108,20 +110,20 @@ window.FOODS = [
   // Boissons
   {n:"Vin", k:["vin","vin blanc","vin rouge","champagne"], l:3, sg:3, t:"HALD", g:"Boissons"},
   {n:"Bière", k:["biere"], l:2, sg:2, t:"HALD", g:"Boissons"},
-  {n:"Alcool fort", k:["alcool","rhum","whisky","vodka","liqueur","cognac","gin"], l:2, sg:2, t:"LD", g:"Boissons", note:"Note SIGHI : 2 pour les alcools clairs, 3 pour les alcools troubles ou colorés."},
+  {n:"Alcool fort", u:1, k:["alcool","rhum","whisky","vodka","liqueur","cognac","gin"], l:2, sg:2, t:"LD", g:"Boissons", note:"Note SIGHI : 2 pour les alcools clairs, 3 pour les alcools troubles ou colorés."},
   {n:"Thé noir", k:["the noir","the","extrait de the"], l:2, sg:2, t:"HD", g:"Boissons"},
   {n:"Thé vert, maté", k:["the vert","mate"], l:1, sg:1, t:"D", g:"Boissons"},
-  {n:"Boisson énergisante", k:["taurine","boisson energisante"], l:2, sg:2, t:"D", g:"Boissons"},
+  {n:"Boisson énergisante", u:1, k:["taurine","boisson energisante"], l:2, sg:2, t:"D", g:"Boissons"},
   {n:"Café", k:["cafe"], l:1, sg:1, t:"", g:"Boissons", note:"Tolérance très variable d'une personne à l'autre."},
   {n:"Cacao, chocolat noir", k:["cacao","chocolat","pate de cacao","chocolat noir","chocolat au lait"], l:2, sg:2, t:"AL", g:"Sucré"},
-  {n:"Chocolat blanc", k:["chocolat blanc"], l:1, sg:1, t:"", g:"Sucré"},
-  {n:"Beurre de cacao", k:["beurre de cacao"], l:0, sg:0, t:"", g:"Sucré"},
+  {n:"Chocolat blanc", u:1, k:["chocolat blanc"], l:1, sg:1, t:"", g:"Sucré"},
+  {n:"Beurre de cacao", u:1, k:["beurre de cacao"], l:0, sg:0, t:"", g:"Sucré"},
   // Condiments
-  {n:"Vinaigre de vin, balsamique", k:["vinaigre","vinaigre de vin","vinaigre balsamique","vinaigre de xeres"], l:3, sg:3, t:"H", g:"Condiments"},
-  {n:"Vinaigre de cidre", k:["vinaigre de cidre","vinaigre de pomme"], l:1, sg:1, t:"H", g:"Condiments"},
+  {n:"Vinaigre de vin, balsamique", u:1, k:["vinaigre","vinaigre de vin","vinaigre balsamique","vinaigre de xeres"], l:3, sg:3, t:"H", g:"Condiments"},
+  {n:"Vinaigre de cidre", u:1, k:["vinaigre de cidre","vinaigre de pomme"], l:1, sg:1, t:"H", g:"Condiments"},
   {n:"Moutarde", k:["moutarde"], l:2, sg:2, t:"HL", g:"Condiments"},
-  {n:"Épices fortes", k:["piment","curry","poivre de cayenne","harissa","chili","paprika fort","sauce piquante"], l:2, sg:2, t:"", g:"Condiments", note:"Le piment frais est noté 1, le paprika doux 0."},
-  {n:"Vanille", k:["vanille","extrait de vanille"], l:1, sg:1, t:"", g:"Condiments"},
+  {n:"Épices fortes", u:1, k:["piment","curry","poivre de cayenne","harissa","chili","paprika fort","sauce piquante"], l:2, sg:2, t:"", g:"Condiments", note:"Le piment frais est noté 1, le paprika doux 0."},
+  {n:"Vanille", u:1, k:["vanille","extrait de vanille"], l:1, sg:1, t:"", g:"Condiments"},
   {n:"Sel iodé", k:["sel iode"], l:2, sg:2, t:"L", g:"Condiments", note:"Le sel non iodé n'est pas en cause."},
   {n:"Sucre, miel, sirop d'érable", k:["sucre","sucre de canne","miel","sirop d erable"], l:0, sg:0, t:"", g:"Sucré"},
   {n:"Huiles végétales", k:["huile d olive","huile de colza","huile de tournesol","huile"], l:0, sg:0, t:"", g:"Condiments"},
@@ -168,12 +170,12 @@ window.PROCESS_WORDS = ["arome","aromes","sirop de glucose","dextrose","maltodex
 
 /* Profils. kind : "hist" (jauge histamine) ou "nut" (nutrition) */
 window.PROFILES = {
-  saisonnier: {n:"Allergie saisonnière", kind:"hist", d:"Pendant les pics de pollen, réduire la charge d'histamine du repas."},
+  saisonnier: {n:"Allergie saisonnière", kind:"hist", d:"Pendant les pics de pollen, alléger la charge d'histamine du repas."},
   intolerance: {n:"Intolérance à l'histamine", kind:"hist", d:"Seuils intermédiaires, d'après la liste SIGHI."},
   mastocytose: {n:"Mastocytose, SAMA", kind:"hist", d:"Le plus prudent : additifs et ultra-transformation comptent aussi."},
   ceto: {n:"Cétogène", kind:"nut", d:"Glucides pour 100 g."},
-  sucre: {n:"Peu sucré", kind:"nut", d:"Sucres pour 100 g (repères de l'agence britannique FSA)."},
-  gras: {n:"Peu gras", kind:"nut", d:"Matières grasses pour 100 g (repères FSA)."},
+  healthy: {n:"Corps healthy", kind:"info", d:"Calories, sucres, gras et fibres, simplement pour savoir. Aucun objectif, aucune injonction."},
+  diabete: {n:"Diabète", kind:"info", d:"Les glucides par portion, clairement. Aucun calcul de dose : on suit les conseils de son équipe soignante."},
   libre: {n:"Sans contrainte", kind:"none", d:"Seule la jauge qualité s'affiche."}
 };
 
@@ -224,4 +226,25 @@ window.WAITER_QUESTIONS = [
   "Les sauces sont-elles maison ? Contiennent-elles du vin, de la tomate, du vinaigre ou un bouillon cube ?",
   "Les plats sont-ils préparés à la commande ou réchauffés ?",
   "Peut-on avoir la sauce à part ?"
+];
+
+/* Repères sans balance — valeurs approximatives, verre de 25 cl.
+   [aliment, grammes dans 1 verre, portion habituelle adulte en g, repère portion] */
+window.MESURES = [
+  ["Riz cru", 200, 70, "1/3 de verre cru (≈ 1 verre une fois cuit)"],
+  ["Pâtes courtes crues (penne, coquillettes)", 100, 80, "3/4 de verre cru"],
+  ["Semoule, quinoa crus", 190, 70, "1/3 de verre cru"],
+  ["Lentilles, pois chiches secs", 200, 60, "1/3 de verre sec"],
+  ["Flocons d'avoine", 80, 40, "1/2 verre"],
+  ["Farine", 140, null, "1 cuillère à soupe ≈ 10 g"],
+  ["Sucre", 210, null, "1 cuillère à café ≈ 5 g"],
+  ["Lait, eau, jus", 250, null, "1 verre = 25 cl"]
+];
+window.MESURES_MAIN = [
+  ["1 cuillère à soupe d'huile", "≈ 10 g"],
+  ["1 noisette de beurre", "≈ 5 à 10 g"],
+  ["1 poignée de fruits à coque", "≈ 25 à 30 g"],
+  ["1 tranche de pain", "≈ 30 à 40 g"],
+  ["1 fruit moyen (pomme, poire)", "≈ 150 g"],
+  ["Viande ou poisson de la taille de la paume", "≈ 100 à 120 g"]
 ];

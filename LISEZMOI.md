@@ -10,6 +10,7 @@ Rien de médical : c'est une information ponctuelle, avec ses sources citées.
 |---|---|
 | `index.html` | L'interface (écrans, couleurs, textes) |
 | `app.js` | Le moteur d'analyse et le fonctionnement des écrans |
+| `i18n.js` | La version anglaise (choisie selon la langue du téléphone, ou dans l'onglet Infos) |
 | `data.js` | **La base de connaissances** : aliments, additifs, plats, profils. C'est le fichier à enrichir. |
 | `manifest.webmanifest`, `sw.js`, icônes | Installation sur le téléphone et fonctionnement hors ligne |
 

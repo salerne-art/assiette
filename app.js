@@ -13,11 +13,12 @@ const loadScript = url => new Promise((ok, ko) => {
   const s = document.createElement('script'); s.src = url; s.onload = ok; s.onerror = () => ko(new Error('script')); document.head.appendChild(s);
 });
 
-const HIST_WORDS = ["Plutôt doux","Avec modération","Avec prudence","Plutôt à éviter aujourd'hui"];
-const QUAL_WORDS = ["Produit simple","Un peu transformé","Très transformé","Ultra-transformé, chargé en additifs"];
-const NUT_WORDS  = ["Convient","Avec modération","Peu adapté","Pas adapté"];
+const HIST_WORDS = ["Plutôt doux","Avec modération","Avec prudence","Plutôt à éviter aujourd'hui"].map(x => T(x));
+const QUAL_WORDS = ["Produit simple","Un peu transformé","Très transformé","Ultra-transformé, chargé en additifs"].map(x => T(x));
+const NUT_WORDS  = ["Convient","Avec modération","Peu adapté","Pas adapté"].map(x => T(x));
 const TAGS = {H:"Contient de l'histamine", L:"Libérateur d'histamine", D:"Bloqueur de DAO", A:"Autres amines", F:"Fermenté", P:"Fraîcheur décisive", C:"Maturé, affiné"};
-const SOURCE = `Suggestion d'information à un instant donné, d'après la liste SIGHI du ${SIGHI_EDITION} (histamine) et Open Food Facts (composition). Rien de médical : chaque personne réagit différemment. Cette appli ne remplace ni votre médecin, ni votre traitement.`;
+Object.keys(TAGS).forEach(k => TAGS[k] = T(TAGS[k]));
+const SOURCE = T('SOURCE', {d: SIGHI_EDITION});
 
 /* ---------- Moteur d'analyse ---------- */
 const KW = [];
@@ -42,7 +43,7 @@ function findFoods(text){
 
 function classifyAdditive(num){
   const a = ADDITIVES.find(a => num >= a.r[0] && num <= a.r[1]);
-  return a ? {num, ...a} : {num, n:"Additif", c:"autre", why:"Additif non naturel : à limiter."};
+  return a ? {num, ...a} : {num, n:T("Additif"), c:"autre", why:T("Additif non naturel : à limiter.")};
 }
 function additivesFromText(text){
   const t = norm(text), nums = new Set();
@@ -56,25 +57,24 @@ function additivesFromTags(tags){
 
 function prepFlags(text, cats){
   const t = norm(text), out = [];
-  if ((cats || []).includes('en:canned-foods') || /\s(en conserve|conserves?|appertisee?s?|en boite)\s/.test(t)) out.push({n:"Conserve", l:3, why:"Les conserves sont à éviter : l'histamine s'y accumule."});
-  if (/\sfume(e|s|es)?\s/.test(t)) out.push({n:"Fumé", l:3, why:"Le fumage favorise l'histamine."});
-  if (/\s(affinee?s?|maturee?s?)\s/.test(t)) out.push({n:"Affiné ou maturé", l:2, why:"La maturation crée de l'histamine."});
-  if (/\smarinee?s?\s/.test(t)) out.push({n:"Mariné", l:2, why:"Marinade souvent vinaigrée ou fermentée."});
-  if (/\s(fermentee?s?|ferments?|cultures lactiques)\s/.test(t)) out.push({n:"Fermenté", l:1, why:"La fermentation produit de l'histamine."});
+  if ((cats || []).includes('en:canned-foods') || /\s(en conserve|conserves?|appertisee?s?|en boite|canned|tinned|in brine)\s/.test(t)) out.push({n:T("Conserve"), l:3, why:T("Les conserves sont à éviter : l'histamine s'y accumule.")});
+  if (/\s(fume(e|s|es)?|smoked)\s/.test(t)) out.push({n:T("Fumé"), l:3, why:T("Le fumage favorise l'histamine.")});
+  if (/\s(affinee?s?|maturee?s?|aged|matured|cured)\s/.test(t)) out.push({n:T("Affiné ou maturé"), l:2, why:T("La maturation crée de l'histamine.")});
+  if (/\s(marinee?s?|marinated|pickled)\s/.test(t)) out.push({n:T("Mariné"), l:2, why:T("Marinade souvent vinaigrée ou fermentée.")});
+  if (/\s(fermentee?s?|ferments?|cultures lactiques|fermented|live cultures)\s/.test(t)) out.push({n:T("Fermenté"), l:1, why:T("La fermentation produit de l'histamine.")});
   return out;
 }
 
 /* Construit une évaluation à partir d'éléments bruts */
-function evaluate({title, subtitle = '', img = '', text = '', cats = [], addNums = [], nova = null, bio = null, nutr = null, source, questions = [], rawFood = null}){
+function evaluate({code = '', title, subtitle = '', img = '', text = '', cats = [], addNums = [], nova = null, bio = null, nutr = null, source, questions = [], rawFood = null}){
   const foods = rawFood ? [rawFood] : findFoods(text);
   const prep = prepFlags(title + ' ' + text + ' ' + cats.join(' ').replace(/[a-z]{2}:/g,' ').replace(/-/g,' '), cats);
   const adds = addNums.map(classifyAdditive);
   const t = norm(text);
   const proc = PROCESS_WORDS.filter(w => t.includes(' ' + norm(w).trim() + ' ')).length;
-  let hl = 0;
-  foods.forEach(f => hl = Math.max(hl, f.l));
-  prep.forEach(p => hl = Math.max(hl, p.l));
-  adds.filter(a => a.c === 'hist').forEach(a => hl = Math.max(hl, a.w));
+  const contrib = foods.map(f => ({l: f.l, u: !!f.u, food: f.id}))
+    .concat(prep.map(p => ({l: p.l})), adds.filter(a => a.c === 'hist').map(a => ({l: a.w})));
+  const hl = contrib.reduce((m, x) => Math.max(m, x.l), 0);
   const other = adds.filter(a => a.c !== 'neutre').length;
   let q = null;
   if (source === 'aliment') q = 0;
@@ -85,30 +85,41 @@ function evaluate({title, subtitle = '', img = '', text = '', cats = [], addNums
     if ((nova === 4 && other >= 5) || other >= 7) q = 3;
   }
   const qs = [...questions];
-  if (foods.some(f => f.t.includes('P'))) qs.push("Le poisson ou la viande sont-ils vraiment frais du jour ?");
-  return {title, subtitle, img, foods, prep, adds, other, proc, hl, nova, bio, q, nutr, source, questions: [...new Set(qs)],
+  if (foods.some(f => f.t.includes('P'))) qs.push(T("Le poisson ou la viande sont-ils vraiment frais du jour ?"));
+  return {title, subtitle, img, foods, prep, adds, other, proc, hl, contrib, code, nova, bio, q, nutr, source, questions: [...new Set(qs)],
           empty: !foods.length && !adds.length && !prep.length && nova == null};
 }
 
+/* Histamine pour une personne : on retire ce qu'elle dit bien tolérer */
+function histFor(ev, person){
+  const ok = (person && person.ok) || [];
+  const c = ev.contrib.filter(x => !(x.food && ok.includes(x.food)));
+  const hl = c.reduce((m, x) => Math.max(m, x.l), 0);
+  const unsure = hl > 0 && c.filter(x => x.l === hl).every(x => x.u);
+  return {hl, unsure};
+}
 /* Couleur d'un profil : 0 vert, 1 jaune, 2 orange, 3 rouge, null inconnu */
-function profileColor(ev, p){
-  if (p === 'saisonnier') return [0,0,1,2][ev.hl];
-  if (p === 'intolerance') return ev.hl;
-  if (p === 'mastocytose'){
-    let c = [0,2,3,3][ev.hl];
-    if (ev.other >= 1 || ev.nova === 4 || ev.proc >= 1) c = Math.max(c, 1);
-    if (ev.other >= 3 || (ev.nova === 4 && ev.other >= 1)) c = Math.max(c, 2);
+function profileColor(ev, p, person){
+  if (PROFILES[p].kind === 'hist'){
+    const {hl, unsure} = histFor(ev, person);
+    let c = p === 'saisonnier' ? [0,0,1,2][hl] : p === 'intolerance' ? hl : [0,2,3,3][hl];
+    if (p === 'mastocytose'){
+      if (ev.other >= 1 || ev.nova === 4 || ev.proc >= 1) c = Math.max(c, 1);
+      if (ev.other >= 3 || (ev.nova === 4 && ev.other >= 1)) c = Math.max(c, 2);
+    }
+    if (unsure && c > 0) c -= 1;
     return c;
   }
+  return nutColor(ev, p);
+}
+function nutColor(ev, p){
   const n = ev.nutr; if (!n) return null;
   const step = (v, a) => v == null ? null : v <= a[0] ? 0 : v <= a[1] ? 1 : v <= a[2] ? 2 : 3;
   if (p === 'ceto') return step(n.carbs, [5,10,20]);
-  if (p === 'sucre') return step(n.sugars, [5,12.5,22.5]);
-  if (p === 'gras') return step(n.fat, [3,10,17.5]);
   return null;
 }
 function personVerdict(ev, person){
-  const lines = person.profiles.map(p => ({p, c: profileColor(ev, p)}));
+  const lines = person.profiles.filter(p => PROFILES[p].kind !== 'info').map(p => ({p, c: profileColor(ev, p, person)}));
   if (ev.q != null) lines.push({p:'qualite', c: ev.q});
   const known = lines.filter(l => l.c != null);
   const worst = known.length ? Math.max(...known.map(l => l.c)) : null;
@@ -117,6 +128,7 @@ function personVerdict(ev, person){
 
 /* ---------- Données de la tablée ---------- */
 let people = store.get('tablee', null);
+if (people) people.forEach(p => { p.profiles = (p.profiles || []).filter(x => PROFILES[x]); p.ok = p.ok || []; });
 const savePeople = () => store.set('tablee', people);
 const me = () => people[0];
 
@@ -125,79 +137,144 @@ const COLORS = ['vert','jaune','orange','rouge'];
 function gauge(label, c, word, hint){
   const pos = c == null ? '' : `style="--pos:${c}"`;
   return `<div class="gauge ${c == null ? 'unknown' : COLORS[c]}">
-    <div class="gtop"><span class="glab">${esc(label)}</span><span class="gword">${esc(c == null ? 'Pas assez de données' : word)}</span></div>
+    <div class="gtop"><span class="glab">${esc(label)}</span><span class="gword">${esc(c == null ? T('Pas assez de données') : word)}</span></div>
     <div class="gbar" ${pos}><i></i><i></i><i></i><i></i>${c == null ? '' : '<b></b>'}</div>
     ${hint ? `<p class="ghint">${esc(hint)}</p>` : ''}</div>`;
 }
 function dot(c){ return `<span class="dot ${c == null ? 'unknown' : COLORS[c]}"></span>`; }
 
+let lastEv = null;
+const fmt = v => v == null || isNaN(v) ? null : (Math.round(v * 10) / 10).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-FR');
+function nutritionBlock(ev, m){
+  const n = ev.nutr; if (!n) return '';
+  const has = k => m.profiles.includes(k);
+  if (!has('healthy') && !has('diabete') && !has('ceto')) return '';
+  const g = ev.portion || 100, per = (v100, vs) => vs != null ? vs : v100 != null ? v100 * g / 100 : null;
+  const carbsP = per(n.carbs, n.carbsServing), kcalP = per(n.kcal, n.kcalServing);
+  if (n.carbs == null && n.kcal == null) return `<div class="soft">${T('Pas de repères nutritionnels pour ce produit.')}</div>`;
+  let h = `<div class="nutri"><h3>${T('Repères nutritionnels')}</h3>`;
+  if (has('diabete') && carbsP != null) h += `<p class="big">${T('DIABETE_BIG', {c: esc(fmt(carbsP)), g: esc(fmt(g))})}</p><p class="muted">${T('DIABETE_SMALL', {s: esc(fmt(per(n.sugars, null)) ?? '?'), f: esc(fmt(per(n.fiber, null)) ?? '?')})}</p>`;
+  h += `<table class="nt"><tr><th></th><th>100 g</th><th>${T('Portion')} ${esc(fmt(g))} g</th></tr>` +
+    [[T('Calories'), n.kcal, kcalP, ' kcal'], [T('Glucides'), n.carbs, carbsP, ' g'], [T('dont sucres'), n.sugars, per(n.sugars, null), ' g'], [T('Matières grasses'), n.fat, per(n.fat, null), ' g'], [T('Fibres'), n.fiber, per(n.fiber, null), ' g']]
+    .filter(r => r[1] != null).map(r => `<tr><td>${r[0]}</td><td>${esc(fmt(r[1]))}${r[3]}</td><td>${esc(fmt(r[2]))}${r[3]}</td></tr>`).join('') + `</table>`;
+  h += `<details><summary>${T('Sans balance : repères avec un verre')}</summary>${mesuresHTML()}</details>`;
+  if (has('healthy') || has('diabete')) h += `<div class="row add"><input id="portion" inputmode="decimal" value="${esc(g)}" aria-label="${T('Portion en grammes')}"><span>g</span><button class="btn alt" id="add-day">${T('Ajouter à ma journée')}</button></div>`;
+  return h + `</div>`;
+}
 function renderResult(ev){
+  lastEv = ev;
   const m = me();
   const histProfiles = m.profiles.filter(p => PROFILES[p].kind === 'hist');
   const nutProfiles = m.profiles.filter(p => PROFILES[p].kind === 'nut');
   let h = `<div class="rhead">${ev.img ? `<img src="${esc(ev.img)}" alt="">` : ''}<div><h2>${esc(ev.title)}</h2>${ev.subtitle ? `<p class="muted">${esc(ev.subtitle)}</p>` : ''}</div></div>`;
-
-  if (ev.empty){
-    h += `<div class="soft">Nous n'avons pas trouvé assez d'informations pour vous répondre. Vous pouvez photographier la liste d'ingrédients, ou la taper.</div>`;
-  }
+  if (ev.empty) h += `<div class="soft">${T("Nous n'avons pas trouvé assez d'informations pour vous répondre. Vous pouvez photographier la liste d'ingrédients, ou la taper.")}</div>`;
   if (histProfiles.length){
-    const c = Math.max(...histProfiles.map(p => profileColor(ev, p)));
-    h += gauge('Histamine', ev.empty ? null : c, HIST_WORDS[c], histProfiles.map(p => PROFILES[p].n).join(' · '));
+    const c = Math.max(...histProfiles.map(p => profileColor(ev, p, m)));
+    const {unsure} = histFor(ev, m);
+    h += gauge(T('Histamine'), ev.empty ? null : c, HIST_WORDS[c], histProfiles.map(p => PROFILES[p].n).join(' · ') + (unsure ? T(' · données incertaines selon la SIGHI, jauge adoucie') : ''));
   }
-  h += gauge('Qualité du produit', ev.q, QUAL_WORDS[ev.q], ev.source === 'plat' ? "Fait maison ou industriel : à demander." : ev.nova ? `Transformation NOVA ${ev.nova} sur 4` : '');
-  nutProfiles.forEach(p => h += gauge(PROFILES[p].n, profileColor(ev, p), NUT_WORDS[profileColor(ev, p)], PROFILES[p].d));
-  if (ev.bio != null) h += `<p class="badge ${ev.bio ? 'bio' : ''}">${ev.bio ? 'Bio' : 'Non bio'}<span>Information de qualité, sans effet sur la jauge histamine.</span></p>`;
+  h += gauge(T('Qualité du produit'), ev.q, QUAL_WORDS[ev.q], ev.source === 'plat' ? T("Fait maison ou industriel : à demander.") : ev.nova ? T('Transformation NOVA {n} sur 4', {n: ev.nova}) : '');
+  nutProfiles.forEach(p => { const c = profileColor(ev, p, m); h += gauge(PROFILES[p].n, c, NUT_WORDS[c], PROFILES[p].d); });
+  if (ev.bio != null) h += `<p class="badge ${ev.bio ? 'bio' : ''}">${ev.bio ? T('Bio') : T('Non bio')}<span>${T('Information de qualité, sans effet sur la jauge histamine.')}</span></p>`;
+  h += nutritionBlock(ev, m);
 
   if (people.length > 1){
-    h += `<h3>À la tablée</h3><ul class="table-list">` + people.map(p => {
+    h += `<h3>${T('À la tablée')}</h3><ul class="table-list">` + people.map(p => {
       const v = personVerdict(ev, p);
-      const detail = v.lines.filter(l => l.c != null).map(l => (l.p === 'qualite' ? 'qualité' : PROFILES[l.p].n.toLowerCase())).join(', ');
-      return `<li>${dot(v.worst)}<b>${esc(p.name)}</b><span class="muted">${esc(v.worst == null ? 'pas assez de données' : (v.worst === 0 ? 'plutôt doux' : v.worst === 3 ? 'plutôt à éviter' : 'avec prudence') + ' · ' + detail)}</span></li>`;
+      const detail = v.lines.filter(l => l.c != null).map(l => (l.p === 'qualite' ? T('qualité') : PROFILES[l.p].n.toLowerCase())).join(', ');
+      return `<li>${dot(v.worst)}<b>${esc(p.name)}</b><span class="muted">${esc(v.worst == null ? T('pas assez de données') : T(v.worst === 0 ? 'plutôt doux' : v.worst === 3 ? 'plutôt à éviter' : 'avec prudence') + ' · ' + detail)}</span></li>`;
     }).join('') + `</ul>`;
   }
 
-  const natural = ev.foods.filter(f => f.l >= 2 && /[HL]/.test(f.t) && !/C/.test(f.t) && ['Fruits','Légumes','Légumineuses','Fruits à coque','Sucré'].includes(f.g));
-  if (natural.length) h += `<div class="nuance"><b>À savoir</b> ${esc(natural.map(f => f.n).join(', '))} : ${natural.length > 1 ? "d'excellents aliments" : 'un excellent aliment'} pour la santé de la plupart des gens, ${natural.length > 1 ? 'à limiter' : 'à limiter'} seulement en cas de sensibilité à l'histamine ou pendant un pic allergique.</div>`;
+  const natural = ev.foods.filter(f => f.l >= 2 && /[HL]/.test(f.t) && !/C/.test(f.t) && ['Fruits','Légumes','Légumineuses','Fruits à coque','Sucré'].includes(f.gid));
+  if (natural.length) h += `<div class="nuance"><b>${T('À savoir')}</b> ${T('NUANCE', {x: esc(natural.map(f => f.n).join(', ')), y: T(natural.length > 1 ? "d'excellents aliments" : 'un excellent aliment')})}</div>`;
 
-  const det = [];
-  ev.foods.forEach(f => det.push(`<li>${dot([0,1,2,3][f.l])}<div><b>${esc(f.n)}</b>${f.t ? ' <span class="tags">' + [...f.t].map(x => `<em>${esc(TAGS[x])}</em>`).join('') + '</span>' : ''}<p>${esc(f.sg == null ? 'Absent de la liste SIGHI : classement prudent par analogie.' : 'Note SIGHI : ' + f.sg + ' sur 3.' + (f.sg !== f.l ? ' Niveau retenu par l\'appli : ' + f.l + '.' : ''))}${f.note ? ' ' + esc(f.note) : ''}</p></div></li>`));
+  const ok = m.ok || [], det = [];
+  ev.foods.forEach(f => {
+    const mine = ok.includes(f.id);
+    const sighi = f.sg == null ? T('Absent de la liste SIGHI : classement prudent par analogie.') : T('Note SIGHI : {s} sur 3', {s: f.sg}) + (f.u ? T(', données incertaines') : '') + '.' + (f.sg !== f.l ? T(" Niveau retenu par l'appli : {l}.", {l: f.l}) : '');
+    det.push(`<li>${dot(mine ? 0 : f.l)}<div><b>${esc(f.n)}</b>${f.t ? ' <span class="tags">' + [...f.t].map(x => `<em>${esc(TAGS[x])}</em>`).join('') + '</span>' : ''}<p>${mine ? T('<b>Vous le tolérez bien</b> : retiré de votre calcul. ') : ''}${esc(sighi)}${f.note ? ' ' + esc(f.note) : ''}</p>${f.l > 0 || mine ? `<button class="link tol" data-tol="${esc(f.id)}">${T(mine ? 'Retirer « je le tolère bien »' : 'Je le tolère bien')}</button>` : ''}</div></li>`);
+  });
   ev.prep.forEach(p => det.push(`<li>${dot(p.l)}<div><b>${esc(p.n)}</b><p>${esc(p.why)}</p></div></li>`));
-  ev.adds.forEach(a => det.push(`<li>${dot(a.c === 'hist' ? a.w : a.c === 'neutre' ? 0 : 1)}<div><b>E${esc(a.num)} · ${esc(a.n)}</b><p>${esc(a.c === 'hist' ? `Agit sur l'histamine (${a.s}). ${a.why}` : a.why)}</p></div></li>`));
-  if (det.length) h += `<details open><summary>Pourquoi ce résultat</summary><ul class="why">${det.join('')}</ul></details>`;
+  ev.adds.forEach(a => det.push(`<li>${dot(a.c === 'hist' ? a.w : a.c === 'neutre' ? 0 : 1)}<div><b>E${esc(a.num)} · ${esc(a.n)}</b><p>${esc(a.c === 'hist' ? T("Agit sur l'histamine ({s}). ", {s: a.s}) + a.why : a.why)}</p></div></li>`));
+  if (det.length) h += `<details open><summary>${T('Pourquoi ce résultat')}</summary><ul class="why">${det.join('')}</ul></details>`;
 
-  if (ev.questions.length) h += `<details ${ev.source === 'plat' ? 'open' : ''}><summary>Questions à poser</summary><ul class="qs">${ev.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></details>`;
+  if (ev.questions.length) h += `<details ${ev.source === 'plat' ? 'open' : ''}><summary>${T('Questions à poser')}</summary><ul class="qs">${ev.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></details>`;
+  h += feedbackLink(ev);
   h += `<p class="source">${esc(SOURCE)}</p>`;
   $('#result-body').innerHTML = h;
   $('#result').hidden = false;
-  $('#result').scrollTop = 0;
   document.body.classList.add('sheet-open');
 }
+function feedbackLink(ev){
+  if (!window.CONTACT_EMAIL) return '';
+  const m = me();
+  const body = `${T('Produit : ')}${ev ? ev.title : '-'}${ev && ev.code ? ' (code ' + ev.code + ')' : ''}\n${T('Mon profil : ')}${m.profiles.map(p => PROFILES[p].n).join(', ') || T('sans contrainte')}\nLangue / language : ${LANG}\n\n${T('Mon avis :')}\n`;
+  return `<a class="btn alt" href="mailto:${encodeURIComponent(CONTACT_EMAIL)}?subject=${encodeURIComponent(T('Mon avis sur Juste une Assiette'))}&body=${encodeURIComponent(body)}">${T('Donner mon avis')}${ev ? T(' sur ce résultat') : ''}</a>`;
+}
+$('#result-body').addEventListener('click', e => {
+  const t = e.target.closest('[data-tol]');
+  if (t){
+    const m = me(); m.ok = m.ok || [];
+    const n = t.dataset.tol;
+    m.ok = m.ok.includes(n) ? m.ok.filter(x => x !== n) : m.ok.concat(n);
+    savePeople(); const y = $('#result').scrollTop; renderResult(lastEv); $('#result').scrollTop = y; renderSearch();
+    return;
+  }
+  if (e.target.closest('#add-day')){
+    const g = parseFloat(String($('#portion').value).replace(',', '.')); const n = lastEv.nutr;
+    if (!(g > 0)) return;
+    addToDay({t: lastEv.title, g, kcal: n.kcal != null ? n.kcal * g / 100 : null, carbs: n.carbs != null ? n.carbs * g / 100 : null});
+    e.target.textContent = T('Ajouté à votre journée');
+  }
+});
+
+function mesuresHTML(){
+  return `<p class="muted">${T('MESURES_INTRO')}</p>
+  <table class="nt mes"><tr><th>${T('Aliment')}</th><th>${T('1 verre')}</th><th>${T('Portion habituelle')}</th></tr>${MESURES.map(r => `<tr><td>${esc(r[0])}</td><td>≈ ${r[1]} g</td><td>${esc(r[3])}${r[2] ? ` <small>≈ ${r[2]} g</small>` : ''}</td></tr>`).join('')}</table>
+  <table class="nt mes"><tr><th>${T('À la main')}</th><th></th></tr>${MESURES_MAIN.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`;
+}
+/* ---------- Ma journée (Corps healthy, Diabète) ---------- */
+const today = () => new Date().toISOString().slice(0, 10);
+function getDay(){ const j = store.get('journee', null); return j && j.date === today() ? j : {date: today(), items: []}; }
+function addToDay(item){ const j = getDay(); j.items.push(item); store.set('journee', j); renderDay(); }
+function renderDay(){
+  const m = me(), j = getDay();
+  if (!m.profiles.some(p => p === 'healthy' || p === 'diabete') && !j.items.length){ $('#day').innerHTML = ''; return; }
+  const sum = k => j.items.reduce((s, x) => s + (x[k] || 0), 0);
+  $('#day').innerHTML = `<h3>${T('Ma journée')}</h3>` + (j.items.length
+    ? `<p class="daysum"><b>${esc(fmt(sum('kcal')))}</b> kcal · <b>${esc(fmt(sum('carbs')))}</b> ${T('g de glucides')}</p><ul class="dayl">${j.items.map(x => `<li><span>${esc(x.t)}</span><small>${esc(fmt(x.g))} g · ${esc(fmt(x.kcal) ?? '?')} kcal · ${esc(fmt(x.carbs) ?? '?')} ${T('g glucides')}</small></li>`).join('')}</ul><button class="link" id="day-reset">${T('Remettre à zéro')}</button>`
+    : `<p class="muted">${T('Ajoutez un produit depuis sa fiche pour suivre vos repères du jour, simplement pour savoir.')}</p>`);
+}
+$('#day').addEventListener('click', e => { if (e.target.id === 'day-reset'){ store.set('journee', {date: today(), items: []}); renderDay(); } });
 $('#result-close').addEventListener('click', () => { $('#result').hidden = true; document.body.classList.remove('sheet-open'); });
 
 /* ---------- Open Food Facts ---------- */
-const OFF_FIELDS = 'product_name_fr,product_name,brands,ingredients_text_fr,ingredients_text,additives_tags,nova_group,labels_tags,categories_tags,nutriments,image_front_small_url';
+const OFF_FIELDS = 'serving_size,serving_quantity,product_name_en,ingredients_text_en,product_name_fr,product_name,brands,ingredients_text_fr,ingredients_text,additives_tags,nova_group,labels_tags,categories_tags,nutriments,image_front_small_url';
 async function lookup(code){
-  status('Recherche du produit…');
+  status(T('Recherche du produit…'));
   try {
     const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`);
     const j = await r.json();
     if (j.status !== 1 || !j.product){ status(''); return notFound(code); }
     const p = j.product, n = p.nutriments || {};
-    const text = p.ingredients_text_fr || p.ingredients_text || '';
+    const text = (LANG === 'en' ? p.ingredients_text_en || p.ingredients_text || p.ingredients_text_fr : p.ingredients_text_fr || p.ingredients_text || p.ingredients_text_en) || '';
     const labels = (p.labels_tags || []).join(' ');
     const ev = evaluate({
-      title: p.product_name_fr || p.product_name || 'Produit sans nom', subtitle: p.brands || '', img: p.image_front_small_url || '',
+      title: (LANG === 'en' ? p.product_name_en || p.product_name || p.product_name_fr : p.product_name_fr || p.product_name) || T('Produit sans nom'), subtitle: p.brands || '', img: p.image_front_small_url || '',
       text, cats: p.categories_tags || [], addNums: additivesFromTags(p.additives_tags).concat(additivesFromText(text)).filter((v,i,a) => a.indexOf(v) === i),
       nova: p.nova_group ? +p.nova_group : null, bio: /organic|bio/.test(labels),
-      nutr: {carbs: n.carbohydrates_100g, sugars: n.sugars_100g, fat: n.fat_100g}, source: 'produit'
+      code, nutr: {carbs: n.carbohydrates_100g, sugars: n.sugars_100g, fat: n.fat_100g, fiber: n.fiber_100g, kcal: n['energy-kcal_100g'], kcalServing: n['energy-kcal_serving'], carbsServing: n.carbohydrates_serving}, source: 'produit'
     });
+    ev.portion = +p.serving_quantity > 0 ? +p.serving_quantity : null;
+    if (!ev.portion){ ev.nutr.kcalServing = null; ev.nutr.carbsServing = null; }
     status(''); remember(ev.title, code); renderResult(ev);
   } catch(e){
-    status("Pas de connexion pour l'instant. Vous pouvez photographier la liste d'ingrédients : l'analyse se fait sur le téléphone.");
+    status(T("Pas de connexion pour l'instant. Vous pouvez photographier la liste d'ingrédients : l'analyse se fait sur le téléphone."));
   }
 }
 function notFound(code){
-  $('#result-body').innerHTML = `<h2>Produit inconnu</h2><div class="soft">Le code ${esc(code)} n'est pas encore dans Open Food Facts. Photographiez la liste d'ingrédients : nous l'analyserons quand même.</div><button class="btn" id="nf-photo">Photographier les ingrédients</button><p class="source">Vous pouvez aussi ajouter ce produit sur openfoodfacts.org pour aider les suivants.</p>`;
+  $('#result-body').innerHTML = `<h2>${T('Produit inconnu')}</h2><div class="soft">${T('NOTFOUND', {c: esc(code)})}</div><button class="btn" id="nf-photo">${T('Photographier les ingrédients')}</button><p class="source">${T('Vous pouvez aussi ajouter ce produit sur openfoodfacts.org pour aider les suivants.')}</p>`;
   $('#result').hidden = false; document.body.classList.add('sheet-open');
   $('#nf-photo').addEventListener('click', () => { $('#result').hidden = true; document.body.classList.remove('sheet-open'); $('#ing-photo').click(); });
 }
@@ -210,7 +287,7 @@ function remember(title, code){
 }
 function renderHistory(){
   const h = store.get('historique', []);
-  $('#history').innerHTML = h.length ? '<h3>Derniers scans</h3>' + h.map(x => `<button class="chip" data-code="${esc(x.code)}">${esc(x.title)}</button>`).join('') : '';
+  $('#history').innerHTML = h.length ? '<h3>' + T('Derniers scans') + '</h3>' + h.map(x => `<button class="chip" data-code="${esc(x.code)}">${esc(x.title)}</button>`).join('') : '';
 }
 $('#history').addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) lookup(b.dataset.code); });
 
@@ -219,8 +296,8 @@ let stream = null, zxing = null, scanning = false;
 async function startScan(){
   if (scanning) return stopScan();
   const video = $('#video');
-  scanning = true; $('#scan-btn').textContent = 'Arrêter'; $('#viewfinder').classList.add('on');
-  status('Visez le code-barres');
+  scanning = true; $('#scan-btn').textContent = T('Arrêter'); $('#viewfinder').classList.add('on');
+  status(T('Visez le code-barres'));
   try {
     if ('BarcodeDetector' in window){
       const det = new BarcodeDetector({formats: ['ean_13','ean_8','upc_a','upc_e']});
@@ -239,27 +316,27 @@ async function startScan(){
     }
   } catch(e){
     stopScan();
-    status("La caméra n'est pas accessible ici. Autorisez-la dans les réglages, ou tapez le code sous le code-barres.");
+    status(T("La caméra n'est pas accessible ici. Autorisez-la dans les réglages, ou tapez le code sous le code-barres."));
   }
 }
 function stopScan(){
-  scanning = false; $('#scan-btn').textContent = 'Scanner un code-barres'; $('#viewfinder').classList.remove('on');
+  scanning = false; $('#scan-btn').textContent = T('Scanner un code-barres'); $('#viewfinder').classList.remove('on');
   if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
   if (zxing){ try { zxing.reset(); } catch(e){} zxing = null; }
 }
 function found(code){ stopScan(); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} lookup(code); }
 $('#scan-btn').addEventListener('click', startScan);
-$('#code-form').addEventListener('submit', e => { e.preventDefault(); const v = $('#code').value.replace(/\D/g,''); if (v.length >= 8) lookup(v); else status('Un code-barres compte 8 ou 13 chiffres.'); });
+$('#code-form').addEventListener('submit', e => { e.preventDefault(); const v = $('#code').value.replace(/\D/g,''); if (v.length >= 8) lookup(v); else status(T('Un code-barres compte 8 ou 13 chiffres.')); });
 
 /* ---------- Lecture de texte sur photo (OCR) ---------- */
 async function ocr(file, out, msg){
-  msg.textContent = 'Lecture de la photo… (la première fois, cela peut prendre une minute)';
+  msg.textContent = T('Lecture de la photo… (la première fois, cela peut prendre une minute)');
   try {
     if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
-    const r = await Tesseract.recognize(file, 'fra', {logger: m => { if (m.status === 'recognizing text') msg.textContent = `Lecture… ${Math.round(m.progress * 100)} %`; }});
-    out.value = r.data.text.trim(); msg.textContent = 'Texte lu. Corrigez-le si besoin, puis lancez l\'analyse.';
+    const r = await Tesseract.recognize(file, LANG === 'en' ? 'eng' : 'fra', {logger: m => { if (m.status === 'recognizing text') msg.textContent = T('Lecture… {p} %', {p: Math.round(m.progress * 100)}); }});
+    out.value = r.data.text.trim(); msg.textContent = T("Texte lu. Corrigez-le si besoin, puis lancez l'analyse.");
     return true;
-  } catch(e){ msg.textContent = "La lecture de photo n'est pas disponible ici. Vous pouvez taper ou dicter le texte."; return false; }
+  } catch(e){ msg.textContent = T("La lecture de photo n'est pas disponible ici. Vous pouvez taper ou dicter le texte."); return false; }
 }
 $('#ing-photo').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -269,7 +346,7 @@ $('#ing-photo').addEventListener('change', async e => {
 });
 function analyseIngredients(){
   const text = $('#ing-text').value; if (!text.trim()) return;
-  renderResult(evaluate({title: "Liste d'ingrédients", subtitle: 'Analyse du texte', text, addNums: additivesFromText(text), source: 'texte'}));
+  renderResult(evaluate({title: T("Liste d'ingrédients"), subtitle: T('Analyse du texte'), text, addNums: additivesFromText(text), source: 'texte'}));
 }
 $('#ing-go').addEventListener('click', analyseIngredients);
 
@@ -283,17 +360,18 @@ function analyseMenu(text){
     if (dishes.length) items.push({label: line, d: {n: dishes.map(d => d.n).join(' + '), i: dishes.map(d => d.i).join(', '), q: dishes.flatMap(d => d.q)}, text: dishes.map(d => d.i).join(', ') + ', ' + line});
     else if (findFoods(line).length) items.push({label: line, d: null, text: line});
   });
-  if (!items.length){ $('#menu-out').innerHTML = `<div class="soft">Aucun plat reconnu. Essayez de décrire le plat avec ses ingrédients : « poulet, riz, courgettes ».</div>`; return; }
+  if (!items.length){ $('#menu-out').innerHTML = `<div class="soft">${T('Aucun plat reconnu. Essayez de décrire le plat avec ses ingrédients : « poulet, riz, courgettes ».')}</div>`; return; }
   const evs = items.map(it => {
-    const ev = evaluate({title: it.d ? it.d.n : it.label, subtitle: it.d ? 'Recette probable : ' + it.d.i + '. Chaque restaurant a la sienne.' : 'D\'après la description', text: it.text, source: 'plat', questions: (it.d ? it.d.q : []).concat(WAITER_QUESTIONS.slice(0, 2))});
+    const ev = evaluate({title: it.d ? it.d.n : it.label, subtitle: it.d ? T('Recette probable : {i}. Chaque restaurant a la sienne.', {i: LANG === 'en' ? it.d.n : it.d.i}) : T("D'après la description"), text: it.text, source: 'plat', questions: (it.d ? it.d.q : []).concat(WAITER_QUESTIONS.slice(0, 2))});
+    if (LANG === 'en' && it.d) ev.subtitle = T('Recette probable : {i}. Chaque restaurant a la sienne.', {i: ev.foods.map(f => f.n).join(', ').toLowerCase()});
     const worst = Math.max(...people.map(p => personVerdict(ev, p).worst ?? 0));
     return {ev, worst, label: it.label};
   }).sort((a, b) => a.worst - b.worst);
   window._menu = evs;
   const ok = evs.filter(e => e.worst <= 1).length;
-  $('#menu-out').innerHTML = `<div class="menu-sum ${ok ? 'vert' : 'orange'}"><b>${ok ? ok + (ok > 1 ? ' plats semblent possibles' : ' plat semble possible') : 'Aucun plat ne semble simple'}</b><span>${people.length > 1 ? 'pour toute la tablée' : 'pour vous'}, sous réserve des questions au serveur.</span></div>
+  $('#menu-out').innerHTML = `<div class="menu-sum ${ok ? 'vert' : 'orange'}"><b>${ok ? (ok > 1 ? T('{n} plats semblent possibles', {n: ok}) : T('1 plat semble possible')) : T('Aucun plat ne semble simple')}</b><span>${T(people.length > 1 ? 'pour toute la tablée' : 'pour vous')}${T(', sous réserve des questions au serveur.')}</span></div>
     <ul class="menu-list">${evs.map((e, i) => `<li><button data-i="${i}">${dot(e.worst)}<span><b>${esc(e.ev.title)}</b><small>${esc(e.label)}</small></span></button></li>`).join('')}</ul>
-    <details><summary>Questions utiles dans tout restaurant</summary><ul class="qs">${WAITER_QUESTIONS.map(q => `<li>${esc(q)}</li>`).join('')}</ul></details>
+    <details><summary>${T('Questions utiles dans tout restaurant')}</summary><ul class="qs">${WAITER_QUESTIONS.map(q => `<li>${esc(q)}</li>`).join('')}</ul></details>
     <p class="source">${esc(SOURCE)}</p>`;
 }
 $('#menu-out').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) renderResult(window._menu[+b.dataset.i].ev); });
@@ -310,7 +388,7 @@ document.querySelectorAll('[data-dictate]').forEach(btn => {
   if (!SR){ btn.hidden = true; return; }
   btn.addEventListener('click', () => {
     const target = $(btn.dataset.dictate), r = new SR();
-    r.lang = 'fr-FR'; r.interimResults = false;
+    r.lang = LANG === 'en' ? 'en-GB' : 'fr-FR'; r.interimResults = false;
     btn.classList.add('on');
     r.onresult = ev => { target.value = (target.value ? target.value + '\n' : '') + ev.results[0][0].transcript; };
     r.onend = () => btn.classList.remove('on');
@@ -324,14 +402,14 @@ function renderSearch(){
   const list = FOODS.filter(f => !q || norm(f.n + ' ' + f.k.join(' ')).includes(q)).slice(0, 60);
   $('#food-list').innerHTML = list.map(f => {
     const ev = evaluate({title: f.n, rawFood: f, source: 'aliment'});
-    return `<li><button data-f="${esc(f.n)}">${dot(personVerdict(ev, me()).worst)}<span><b>${esc(f.n)}</b><small>${esc(f.g)}</small></span></button></li>`;
-  }).join('') || '<li class="soft">Aucun aliment trouvé. Il sera ajouté dans une prochaine version.</li>';
+    return `<li><button data-f="${esc(f.id)}">${dot(personVerdict(ev, me()).worst)}<span><b>${esc(f.n)}</b><small>${esc(f.g)}</small></span></button></li>`;
+  }).join('') || '<li class="soft">' + T('Aucun aliment trouvé. Il sera ajouté dans une prochaine version.') + '</li>';
 }
 $('#search').addEventListener('input', renderSearch);
 $('#food-list').addEventListener('click', e => {
   const b = e.target.closest('[data-f]'); if (!b) return;
-  const f = FOODS.find(x => x.n === b.dataset.f);
-  renderResult(evaluate({title: f.n, subtitle: f.g + ' · aliment brut', rawFood: f, source: 'aliment'}));
+  const f = FOODS.find(x => x.id === b.dataset.f);
+  renderResult(evaluate({title: f.n, subtitle: f.g + T(' · aliment brut'), rawFood: f, source: 'aliment'}));
 });
 
 /* ---------- Tablée ---------- */
@@ -339,7 +417,7 @@ function profileChecks(name, sel){
   return Object.entries(PROFILES).map(([k, p]) => `<label class="check"><input type="checkbox" name="${name}" value="${k}" ${sel.includes(k) ? 'checked' : ''}><span><b>${esc(p.n)}</b><small>${esc(p.d)}</small></span></label>`).join('');
 }
 function renderPeople(){
-  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || 'Sans contrainte')}</small></div>${i ? `<button class="link" data-del="${esc(p.id)}">Retirer</button>` : '<span class="muted">vous</span>'}</li>`).join('');
+  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div>${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</li>`).join('');
 }
 $('#people').addEventListener('click', e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
@@ -350,13 +428,13 @@ $('#person-form').addEventListener('submit', e => {
   const name = $('#person-name').value.trim(); if (!name) return;
   const profiles = [...document.querySelectorAll('[name=newp]:checked')].map(x => x.value).filter(x => x !== 'libre');
   people.push({id: 'p' + Date.now(), name, profiles}); savePeople();
-  e.target.reset(); renderPeople(); $('#me-msg').textContent = name + ' rejoint la tablée.';
+  e.target.reset(); renderPeople(); $('#me-msg').textContent = T('{n} rejoint la tablée.', {n: name});
 });
 $('#me-form').addEventListener('submit', e => {
   e.preventDefault();
-  me().name = $('#me-name').value.trim() || 'Moi';
+  me().name = $('#me-name').value.trim() || T('Moi');
   me().profiles = [...document.querySelectorAll('[name=mep]:checked')].map(x => x.value).filter(x => x !== 'libre');
-  savePeople(); renderPeople(); renderSearch(); $('#me-msg').textContent = 'Votre profil est enregistré.';
+  savePeople(); renderPeople(); renderSearch(); renderDay(); $('#me-msg').textContent = T('Votre profil est enregistré.');
 });
 
 /* ---------- Onglets ---------- */
@@ -373,7 +451,9 @@ function start(){
   $('#me-name').value = me().name;
   $('#me-checks').innerHTML = profileChecks('mep', me().profiles);
   $('#new-checks').innerHTML = profileChecks('newp', []);
-  renderPeople(); renderSearch(); renderHistory();
+  renderPeople(); renderSearch(); renderHistory(); renderDay();
+  $('#info-feedback').innerHTML = feedbackLink(null);
+  $('#mesures').innerHTML = mesuresHTML();
 }
 if (!people){
   $('#w-checks').innerHTML = profileChecks('wp', ['intolerance']);
@@ -381,7 +461,7 @@ if (!people){
   $('#welcome-form').addEventListener('submit', e => {
     e.preventDefault();
     const profiles = [...document.querySelectorAll('[name=wp]:checked')].map(x => x.value).filter(x => x !== 'libre');
-    people = [{id: 'moi', name: $('#w-name').value.trim() || 'Moi', profiles}]; savePeople(); start();
+    people = [{id: 'moi', name: $('#w-name').value.trim() || T('Moi'), profiles}]; savePeople(); start();
   });
 } else start();
 
