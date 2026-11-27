@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Juste une Assiette</title>
-<meta name="theme-color" content="#8fd2a7">
+<meta name="theme-color" content="#a8bf9f">
 <meta name="description" content="Scanner doux et nuancé : histamine, additifs et qualité des aliments. Information, pas un avis médical.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
@@ -115,12 +115,55 @@ nav button[aria-current=page]{color:var(--deep);font-weight:800}
 #welcome .inner{max-width:560px;margin:0 auto}
 #welcome h2{font-size:30px;margin-top:10px}
 .promise{background:var(--band);border-radius:18px;padding:16px 18px;margin:16px 0}.promise p{margin:6px 0}
+
+/* ---------- Fond crème, couleurs par univers (sauge, bleu ciel, ambré) ---------- */
+:root,:root[data-theme=dark]{color-scheme:light;--ub:#a8bf9f;--deep:#4d6b45;--bg:#faf6ee;--card:#ffffff;--line:#e6e0d4;--band:color-mix(in srgb,var(--ub) 22%,#fff)}
+:root[data-u=c]{--ub:#93cdf2;--deep:#1d6fae}:root[data-u=m]{--ub:#ebc57f;--deep:#8a5a10}
+header{position:relative;background:var(--ub);color:#121a16;transition:background .3s;padding-top:calc(62px + env(safe-area-inset-top))}
+header p{opacity:1;color:#26322b}
+header .logo{width:64px;height:64px;border-radius:18px;flex:none;background:color-mix(in srgb,var(--ub) 65%,#fff);box-shadow:0 4px 12px rgba(0,0,0,.14);display:grid;place-items:center}
+header .logo img{width:80%;height:80%}
+.hlang{position:absolute;top:calc(8px + env(safe-area-inset-top));right:max(4vw,12px);display:flex;background:rgba(255,255,255,.72);border-radius:999px;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.hlang button{border:0;background:none;color:#121a16;font:800 15px Nunito,sans-serif;min-width:46px;min-height:38px;border-radius:999px;cursor:pointer}
+.hlang button[aria-pressed=true]{background:#121a16;color:#fff}
+.btn{background:var(--ub);color:#121a16}
+.btn.alt{background:var(--band);color:var(--ink)}
+nav{background:var(--ub);border-top:0;box-shadow:0 -4px 16px rgba(60,50,30,.10);transition:background .3s}
+nav button{color:#2b362f}
+nav button[aria-current=page]{color:#0e1512}
+nav button[aria-current=page] svg{background:rgba(255,255,255,.6);border-radius:10px;padding:2px;stroke-width:2.2}
+:root[data-u=a] .only-cm,:root[data-u=c] .only-a,:root[data-u=m] .only-a{display:none}
+.uni{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 6px}
+.uni button{min-height:46px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:23px;font:800 15px Nunito,sans-serif;cursor:pointer}
+.uni button[data-u=a][aria-pressed=true]{background:#a8bf9f;border-color:#a8bf9f;color:#121a16}
+.uni button[data-u=c][aria-pressed=true]{background:#93cdf2;border-color:#93cdf2;color:#121a16}
+.uni button[data-u=m][aria-pressed=true]{background:#ebc57f;border-color:#ebc57f;color:#121a16}
+#univers-sub{text-align:center;font-size:14px;margin:6px 0 4px;min-height:0}
+#viewfinder{background:radial-gradient(circle at 50% 44%,#fff 0 62%,#f1ece2 66%,#fbf9f4 100%);box-shadow:0 16px 34px -14px rgba(60,50,30,.28),inset 0 0 0 1px var(--line)}
+.ichips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.ichip{font:600 14px Nunito,sans-serif;border-radius:18px;padding:6px 12px;min-height:36px;border:1.5px solid var(--line);background:var(--bg);color:var(--muted)}
+button.ichip{cursor:pointer;color:var(--ink);border-color:color-mix(in srgb,var(--deep) 40%,var(--line))}
+button.ichip.of{background:var(--band)}
+button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
+.xlist{list-style:none;margin:10px 0;padding:0}
+.xlist li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.cbar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:6px}.cbar i{display:block;height:100%;background:var(--rouge)}
+.udot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;vertical-align:middle;flex:none}
+.u-a{background:#a8bf9f}.u-c{background:#93cdf2}.u-m{background:#ebc57f}
+.upill{display:inline-block;border-radius:12px;padding:2px 10px;font-size:13px;font-weight:700;color:#121a16}
+.xf{margin:10px 0 4px}.xf .chip[aria-pressed=true]{background:var(--ub);border-color:var(--ub)}
+#xl li button{gap:10px}#xl li button span{display:flex;flex-direction:column}#xl small{font-size:13px}
+.fiche dt{font-size:13px;color:var(--muted);margin-top:12px}.fiche dd{margin:2px 0 0}
+.btn.react{border:2px solid var(--rouge);background:#fff;color:#9c3b2c}
+@media (prefers-reduced-motion:reduce){header,nav{transition:none}}
 </style>
 </head>
 <body>
-<header><img class="logo" src="icon-192.png" alt=""><div><h1>Juste une Assiette</h1><p>Scanner, comprendre, choisir en douceur.</p></div></header>
+<header><div class="logo"><img src="logo.png" alt=""></div><div><h1>Juste une Assiette</h1><p>Scanner, comprendre, choisir en douceur.</p></div><div class="hlang" role="group" aria-label="Langue / Language"><button data-lang="fr">FR</button><button data-lang="en">EN</button></div></header>
 
 <main>
+<div class="uni" role="group" aria-label="Univers"><button data-u="a" aria-pressed="true">Assiette</button><button data-u="c" aria-pressed="false">Corps</button><button data-u="m" aria-pressed="false">Maison</button></div>
+<p id="univers-sub" class="muted"></p>
 <!-- Scanner -->
 <section class="view" id="v-scan">
   <div id="viewfinder"><video id="video" playsinline muted></video><p class="hint">Posez le code-barres dans l'assiette</p></div>
@@ -170,6 +213,11 @@ nav button[aria-current=page]{color:var(--deep);font-weight:800}
   </details>
 </section>
 
+<!-- Corps et Maison -->
+<section class="view" id="v-liste" hidden></section>
+<section class="view" id="v-reagi" hidden></section>
+<section class="view" id="v-lexique" hidden></section>
+
 <!-- Infos -->
 <section class="view" id="v-info" hidden>
   <div class="langs" role="group" aria-label="Langue / Language"><button data-lang="fr">Français</button><button data-lang="en">English</button></div>
@@ -193,9 +241,12 @@ nav button[aria-current=page]{color:var(--deep);font-weight:800}
 
 <nav aria-label="Navigation">
   <button data-tab="scan" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg><span>Scanner</span></button>
-  <button data-tab="menu"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><circle cx="12" cy="13" r="3.5"/><path d="M3 4v5M5 4v5M3 9h2M4 9v11M21 4c-2 1-2 5-2 7h2v9"/></svg><span>Restaurant</span></button>
-  <button data-tab="food"><svg viewBox="0 0 24 24"><path d="M12 8c-4-3-8 0-8 5s3 8 5 8c1 0 2-.5 3-.5s2 .5 3 .5c2 0 5-3 5-8s-4-8-8-5z"/><path d="M12 8c0-2 1-4 3-5"/></svg><span>Aliments</span></button>
-  <button data-tab="table"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5"/></svg><span>Tablée</span></button>
+  <button data-tab="menu" class="only-a"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><circle cx="12" cy="13" r="3.5"/><path d="M3 4v5M5 4v5M3 9h2M4 9v11M21 4c-2 1-2 5-2 7h2v9"/></svg><span>Restaurant</span></button>
+  <button data-tab="food" class="only-a"><svg viewBox="0 0 24 24"><path d="M12 8c-4-3-8 0-8 5s3 8 5 8c1 0 2-.5 3-.5s2 .5 3 .5c2 0 5-3 5-8s-4-8-8-5z"/><path d="M12 8c0-2 1-4 3-5"/></svg><span>Aliments</span></button>
+  <button data-tab="table" class="only-a"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5"/></svg><span>Tablée</span></button>
+  <button data-tab="liste" class="only-cm"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Ma liste</span></button>
+  <button data-tab="reagi" class="only-cm"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16h.01"/></svg><span>J'ai réagi</span></button>
+  <button data-tab="lexique" class="only-cm"><svg viewBox="0 0 24 24"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg><span>Lexique</span></button>
   <button data-tab="info"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Infos</span></button>
 </nav>
 
@@ -218,5 +269,6 @@ nav button[aria-current=page]{color:var(--deep);font-weight:800}
 <script src="data.js"></script>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
+<script src="extension.js"></script>
 </body>
 </html>

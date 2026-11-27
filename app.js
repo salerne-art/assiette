@@ -86,7 +86,7 @@ function evaluate({code = '', title, subtitle = '', img = '', text = '', cats = 
   }
   const qs = [...questions];
   if (foods.some(f => f.t.includes('P'))) qs.push(T("Le poisson ou la viande sont-ils vraiment frais du jour ?"));
-  return {title, subtitle, img, foods, prep, adds, other, proc, hl, contrib, code, nova, bio, q, nutr, source, questions: [...new Set(qs)],
+  return {title, subtitle, img, text, foods, prep, adds, other, proc, hl, contrib, code, nova, bio, q, nutr, source, questions: [...new Set(qs)],
           empty: !foods.length && !adds.length && !prep.length && nova == null};
 }
 
@@ -200,6 +200,7 @@ function renderResult(ev){
   if (det.length) h += `<details open><summary>${T('Pourquoi ce résultat')}</summary><ul class="why">${det.join('')}</ul></details>`;
 
   if (ev.questions.length) h += `<details ${ev.source === 'plat' ? 'open' : ''}><summary>${T('Questions à poser')}</summary><ul class="qs">${ev.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></details>`;
+  if (window.EXT) h += EXT.foodBlock(ev);
   h += feedbackLink(ev);
   h += `<p class="source">${esc(SOURCE)}</p>`;
   $('#result-body').innerHTML = h;
@@ -252,6 +253,7 @@ $('#result-close').addEventListener('click', () => { $('#result').hidden = true;
 /* ---------- Open Food Facts ---------- */
 const OFF_FIELDS = 'serving_size,serving_quantity,product_name_en,ingredients_text_en,product_name_fr,product_name,brands,ingredients_text_fr,ingredients_text,additives_tags,nova_group,labels_tags,categories_tags,nutriments,image_front_small_url';
 async function lookup(code){
+  if (window.EXT && EXT.u !== 'a') return EXT.lookup(code);
   status(T('Recherche du produit…'));
   try {
     const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`);
@@ -346,6 +348,7 @@ $('#ing-photo').addEventListener('change', async e => {
 });
 function analyseIngredients(){
   const text = $('#ing-text').value; if (!text.trim()) return;
+  if (window.EXT && EXT.u !== 'a') return EXT.analyseText(text);
   renderResult(evaluate({title: T("Liste d'ingrédients"), subtitle: T('Analyse du texte'), text, addNums: additivesFromText(text), source: 'texte'}));
 }
 $('#ing-go').addEventListener('click', analyseIngredients);
@@ -464,6 +467,8 @@ if (!people){
     people = [{id: 'moi', name: $('#w-name').value.trim() || T('Moi'), profiles}]; savePeople(); start();
   });
 } else start();
+
+window.APP = {renderHistory};
 
 /* Hors ligne : seulement sur un vrai site (GitHub Pages…) */
 try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(e){}

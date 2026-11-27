@@ -1,0 +1,337 @@
+/* Juste une Assiette : univers Corps et Maison, Ma liste, J'ai réagi, Lexique.
+   Tout reste sur le téléphone : la liste personnelle et les réactions ne sont envoyées nulle part. */
+(function(){
+const LANG = window.LANG || 'fr';
+const L = (f, e) => LANG === 'en' ? e : f;
+const U = {a: L('Assiette','Plate'), c: L('Corps','Body'), m: L('Maison','Home')};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+const INCO='Règlement (UE) n° 1169/2011, annexe II : les 14 allergènes alimentaires à signaler obligatoirement';
+const FRAG='Règlement cosmétique (CE) n° 1223/2009, annexe III, complété par le règlement (UE) 2023/1545 ; règlement détergents (CE) n° 648/2004 : allergènes de parfum à déclarer';
+const CLP='Règlement CLP (CE) n° 1272/2008 : substance classée sensibilisante ou dangereuse';
+const COS='Règlement cosmétique (CE) n° 1223/2009 : substance réglementée (limites et avertissements)';
+const DERM='Allergène de contact connu en dermatologie, sans classement de danger général';
+
+const D=[
+{id:'lait',n:'Lait',u:'acm',fr:['lait','lactose','caseine','caseinate','caseinate de sodium','caseinate de calcium','lactoserum','petit lait','proteines de lait','proteine de lait','babeurre','lactalbumine','lactoglobuline','poudre de lait','lait en poudre','yaourt'],en:['milk','whey','casein','sodium caseinate','calcium caseinate','buttermilk','milk protein','hydrolyzed milk protein','whey protein','lac','lactis','lactis proteinum','yogurt powder'],x:['lait de coco','lait d amande','lait d avoine','lait de soja','lait de riz','coconut milk','almond milk','oat milk','soy milk','rice milk','lait demaquillant','lait corporel','lait solaire','lait hydratant','lait pour le corps','body milk','cleansing milk','sun milk'],d:"Le lait, ses protéines (caséine, lactosérum) et son sucre (lactose). Attention : « beurre de karité », « beurre de cacao », « lait de coco » ou « lait démaquillant » ne contiennent pas de lait.",o:"Laitages, biscuits, plats préparés, charcuterie ; crèmes et masques cosmétiques ; peintures naturelles, colles et enduits à la caséine.",r:"Aliment et agent de texture ; liant dans les peintures et colles à la caséine.",s:INCO},
+{id:'oeuf',n:'Œuf',u:'ac',fr:['oeuf','oeufs','jaune d oeuf','blanc d oeuf','ovalbumine','lysozyme','ovoproduit','ovoproduits'],en:['egg','eggs','egg yolk','egg white','ovalbumin','albumen','ovum','egg powder'],d:"L'œuf et ses protéines, dont l'ovalbumine et le lysozyme.",o:"Pâtisseries, pâtes fraîches, sauces ; certains fromages et vins (lysozyme) ; shampooings et masques à l'œuf.",r:"Liant, émulsifiant, conservateur (lysozyme).",s:INCO},
+{id:'arachide',n:'Arachide',u:'ac',fr:['arachide','arachides','cacahuete','cacahuetes','huile d arachide'],en:['peanut','peanuts','groundnut','arachis hypogaea','arachis hypogaea oil'],d:"La cacahuète, une légumineuse et non un fruit à coque.",o:"Biscuits apéritifs, cuisines asiatiques et africaines, barres ; huiles de soin.",r:"Aliment, huile.",s:INCO},
+{id:'coque',n:'Fruits à coque',u:'ac',fr:['amande','amandes','noisette','noisettes','noix','noix de cajou','cajou','noix de pecan','pecan','pistache','pistaches','noix du bresil','macadamia','huile d amande douce'],en:['almond','sweet almond','prunus amygdalus dulcis','hazelnut','corylus avellana','walnut','juglans regia','cashew','anacardium occidentale','pistachio','pistacia vera','brazil nut','bertholletia excelsa','macadamia ternifolia','macadamia integrifolia','carya illinoinensis'],x:['noix de coco','noix de muscade','noix de saint jacques'],d:"Amande, noisette, noix, cajou, pécan, pistache, noix du Brésil, macadamia. La noix de coco et la noix de muscade n'en font pas partie.",o:"Pâtisseries, pâtes à tartiner, muesli ; huiles de massage et crèmes (huile d'amande douce, de macadamia).",r:"Aliment ; huile nourrissante en cosmétique.",s:INCO},
+{id:'gluten',n:'Céréales à gluten',u:'ac',fr:['gluten','ble','froment','orge','seigle','epeautre','kamut','avoine','malt','proteines de ble','farine de ble'],en:['wheat','triticum','triticum vulgare','triticum aestivum','hydrolyzed wheat protein','barley','hordeum vulgare','rye','secale cereale','spelt','oat','oats','avena sativa'],d:"Blé, orge, seigle, épeautre, kamut et avoine (inscrite sur la liste européenne, souvent mêlée au blé).",o:"Pain, pâtes, sauces, bières ; protéines de blé hydrolysées dans les shampooings et mascaras ; avoine dans les soins apaisants.",r:"Aliment ; agent filmogène et apaisant en cosmétique.",s:INCO},
+{id:'soja',n:'Soja',u:'ac',fr:['soja','lecithine de soja','proteine de soja','tofu','edamame'],en:['soy','soya','glycine soja','glycine max','soy lecithin','hydrolyzed soy protein'],d:"La graine de soja et ses dérivés.",o:"Plats préparés, chocolat (lécithine), sauces ; huiles et protéines de soja en cosmétique.",r:"Émulsifiant, aliment, huile.",s:INCO},
+{id:'sesame',n:'Sésame',u:'ac',fr:['sesame','tahini','tahin','gomasio'],en:['sesamum indicum','sesame oil'],d:"La graine de sésame et son huile.",o:"Pains, houmous, cuisines asiatiques ; huiles de massage.",r:"Aliment, huile.",s:INCO},
+{id:'poisson',n:'Poisson',u:'a',fr:['poisson','anchois','thon','saumon','morue','colin','sardine','huile de poisson','surimi','gelatine de poisson'],en:['fish','anchovy','tuna','salmon','cod','fish oil','fish gelatin'],d:"Les poissons et leurs dérivés.",o:"Sauces (Worcestershire, nuoc-mâm), surimi, compléments d'oméga 3.",r:"Aliment, gélifiant.",s:INCO},
+{id:'crustaces',n:'Crustacés',u:'a',fr:['crustaces','crevette','crevettes','crabe','homard','langoustine','langoustines','ecrevisse'],en:['crustacean','shrimp','prawn','crab','lobster'],d:"Crevettes, crabes, homards, langoustines…",o:"Soupes, sauces, surimi, cuisines asiatiques.",r:"Aliment.",s:INCO},
+{id:'mollusques',n:'Mollusques',u:'a',fr:['mollusques','moule','moules','huitre','huitres','calamar','poulpe','escargot','noix de saint jacques','coquille saint jacques'],en:['mussel','oyster','squid','octopus','scallop'],d:"Moules, huîtres, calamars, poulpes, escargots…",o:"Plats de la mer, sauces d'huître.",r:"Aliment.",s:INCO},
+{id:'celeri',n:'Céleri',u:'a',fr:['celeri','celeri rave'],en:['celery','celeriac','apium graveolens'],d:"Le céleri, sous toutes ses formes, y compris en graines ou en sel.",o:"Bouillons, soupes, sel de céleri, épices.",r:"Aliment, aromate.",s:INCO},
+{id:'moutarde',n:'Moutarde',u:'a',fr:['moutarde','graines de moutarde'],en:['mustard','sinapis alba','brassica nigra'],d:"La graine de moutarde et ses préparations.",o:"Sauces, vinaigrettes, mayonnaises, charcuterie.",r:"Aromate, émulsifiant.",s:INCO},
+{id:'lupin',n:'Lupin',u:'a',fr:['lupin','farine de lupin'],en:['lupine','lupinus'],d:"Une légumineuse, parente de l'arachide.",o:"Farines sans gluten, pâtisseries, substituts de viande.",r:"Aliment.",s:INCO},
+{id:'sulfites',n:'Sulfites',u:'ac',fr:['sulfites','anhydride sulfureux','dioxyde de soufre','metabisulfite','metabisulfite de sodium','bisulfite','e220','e221','e222','e223','e224','e225','e226','e227','e228'],en:['sulphites','sulfur dioxide','sodium metabisulfite','potassium metabisulfite','sodium sulfite','sodium bisulfite'],d:"Conservateurs à base de soufre.",o:"Vins, fruits secs, crustacés ; sulfite de sodium dans certaines colorations capillaires.",r:"Conservateur, antioxydant.",s:INCO},
+{id:'parfum',n:'Parfum',u:'cm',fr:['parfum','essence parfumee','composition parfumante'],en:['fragrance','aroma','perfume'],d:"Mélange de dizaines de substances dont le détail n'est pas donné. Seuls les allergènes reconnus doivent être nommés à part.",o:"Gels douche, crèmes, lessives, bougies parfumées, désodorisants, nettoyants.",r:"Donner une odeur.",off:1,s:FRAG},
+{id:'isothiaz',n:'Isothiazolinones',u:'cm',fr:['isothiazolinone','isothiazolinones','benzisothiazolinone'],en:['methylisothiazolinone','methylchloroisothiazolinone','benzisothiazolinone','benzisothiazol','octylisothiazolinone','mit','mci','bit','kathon'],d:"Conservateurs très efficaces mais parmi les plus sensibilisants. La méthylisothiazolinone est interdite dans les cosmétiques sans rinçage en Europe.",o:"Peintures à l'eau, colles, lessives, liquides vaisselle, nettoyants ; certains produits rincés.",r:"Conservateur, contre les moisissures et bactéries.",off:1,s:CLP},
+{id:'formol',n:'Formaldéhyde et libérateurs',u:'cm',fr:['formaldehyde','formol','formaline','bronopol'],en:['methylene glycol','dmdm hydantoin','imidazolidinyl urea','diazolidinyl urea','quaternium 15','2 bromo 2 nitropropane','sodium hydroxymethylglycinate'],d:"Le formaldéhyde et des conservateurs qui en libèrent lentement.",o:"Shampooings, savons liquides, vernis à ongles, colles, panneaux de bois aggloméré.",r:"Conservateur.",off:1,s:COS},
+{id:'ppd',n:'Paraphénylènediamine (PPD)',u:'c',fr:['paraphenylenediamine','para phenylenediamine'],en:['p phenylenediamine','ppd','toluene 2 5 diamine','toluene 2 5 diamine sulfate'],d:"Colorant d'oxydation très sensibilisant.",o:"Colorations capillaires foncées, faux tatouages au « henné noir ».",r:"Colorant.",off:1,s:CLP},
+{id:'resorcinol',n:'Résorcinol',u:'c',fr:['resorcine'],en:['resorcinol'],d:"Colorant réglementé, irritant pour certaines peaux.",o:"Colorations capillaires.",r:"Colorant.",off:1,s:COS},
+{id:'colophane',n:'Colophane',u:'cm',fr:['colophane','acide abietique'],en:['colophonium','colophony','rosin','abietic acid','glyceryl rosinate','glyceryl hydrogenated rosinate'],d:"Résine de pin, allergène de contact fréquent.",o:"Mascaras, cires épilatoires, colles, vernis, encaustiques, adhésifs.",r:"Liant, adhérence, brillance.",off:1,s:CLP},
+{id:'terebenthine',n:'Térébenthine',u:'m',fr:['terebenthine','essence de terebenthine'],en:['turpentine','turpentine oil'],d:"Solvant naturel issu de la résine de pin, sensibilisant.",o:"Diluants pour peintures à l'huile, cires, encaustiques.",r:"Solvant.",off:1,s:CLP},
+{id:'acrylates',n:'Monomères acryliques',u:'cm',fr:['methacrylate de methyle'],en:['hema','hydroxyethyl methacrylate','methyl methacrylate','ethyl methacrylate','isobornyl acrylate'],d:"Petites molécules qui durcissent en résine. Une fois polymérisées (« acrylates copolymer »), elles ne posent en général plus problème.",o:"Ongles en gel, faux ongles, colles instantanées, résines.",r:"Former une résine dure.",off:1,s:CLP},
+{id:'javel',n:'Eau de Javel',u:'m',fr:['eau de javel','javel','hypochlorite de sodium'],en:['sodium hypochlorite'],d:"Désinfectant irritant pour la peau, les yeux et les voies respiratoires. Ne jamais la mélanger avec un acide ou de l'ammoniaque : cela dégage un gaz dangereux.",o:"Nettoyants WC, désinfectants, détachants.",r:"Désinfecter, blanchir.",off:1,s:CLP},
+{id:'ammoniaque',n:'Ammoniaque',u:'cm',fr:['ammoniaque','ammoniac'],en:['ammonia','ammonium hydroxide'],d:"Base irritante, au dégagement piquant.",o:"Nettoyants vitres et sols, colorations capillaires.",r:"Dégraisser, ouvrir les cheveux à la couleur.",off:1,s:CLP},
+{id:'lanoline',n:'Lanoline',u:'c',fr:['lanoline','graisse de laine'],en:['lanolin','lanolin alcohol','lanolin oil','adeps lanae','cera lanae','wool wax'],d:"Cire issue de la laine de mouton.",o:"Baumes à lèvres, crèmes pour les mains, soins des mamelons.",r:"Nourrir, protéger.",s:DERM},
+{id:'propolis',n:'Propolis',u:'c',fr:['propolis'],en:['propolis extract','propolis cera'],d:"Résine récoltée par les abeilles.",o:"Baumes, dentifrices, sprays pour la gorge.",r:"Apaiser, assainir.",s:DERM},
+{id:'capb',n:'Cocamidopropyl bétaïne',u:'cm',fr:['cocamidopropyl betaine'],en:['cocamidopropyl betaine','cocamidopropylbetaine'],d:"Tensioactif doux issu de la noix de coco, bien toléré par la plupart, mais certaines personnes y réagissent.",o:"Gels douche, shampooings, liquides vaisselle.",r:"Laver, faire mousser.",s:DERM},
+{id:'phenoxy',n:'Phénoxyéthanol',u:'c',fr:['phenoxyethanol'],en:['phenoxyethanol'],d:"Conservateur très courant, bien toléré par la plupart. Quelques personnes y sont sensibles.",o:"Crèmes, mascaras, lingettes, gels douche.",r:"Conservateur.",s:DERM},
+{id:'octocrylene',n:'Octocrylène',u:'c',fr:['octocrylene'],en:['octocrylene'],d:"Filtre UV pouvant provoquer des réactions à la lumière chez certaines personnes.",o:"Crèmes solaires, soins de jour avec indice.",r:"Filtre UV.",s:DERM},
+{id:'oxybenzone',n:'Oxybenzone',u:'c',fr:['oxybenzone'],en:['benzophenone 3','oxybenzone'],d:"Filtre UV connu pour des réactions allergiques et photoallergiques.",o:"Crèmes solaires, vernis, parfums.",r:"Filtre UV.",s:COS},
+{id:'avobenzone',n:'Avobenzone',u:'c',fr:['avobenzone'],en:['butyl methoxydibenzoylmethane','avobenzone'],d:"Filtre UVA très utilisé, rarement en cause, mais possible chez les peaux sensibles à la lumière.",o:"Crèmes solaires.",r:"Filtre UV.",s:DERM},
+{id:'latex',n:'Latex',u:'m',fr:['latex','caoutchouc naturel'],en:['natural rubber latex','hevea brasiliensis'],d:"Caoutchouc naturel issu de l'hévéa.",o:"Gants de ménage, élastiques, matelas, colles.",r:"Élasticité.",s:DERM}
+];
+const F=[
+['linalool','Linalol',['linalol'],['linalool'],'Lavande, coriandre, bergamote : très présent dans les parfums.'],
+['limonene','Limonène',['limonene'],['limonene','d limonene'],'Agrumes : nettoyants « au citron », parfums.'],
+['geraniol','Géraniol',['geraniol'],['geraniol'],'Rose, géranium, citronnelle.'],
+['citral','Citral',['citral'],['citral'],'Citronnelle, verveine, mélisse.'],
+['citronellol','Citronellol',['citronellol'],['citronellol'],'Rose, géranium.'],
+['eugenol','Eugénol',['eugenol'],['eugenol'],'Clou de girofle, cannelle.'],
+['isoeugenol','Isoeugénol',['isoeugenol'],['isoeugenol'],'Ylang-ylang, muscade.'],
+['coumarine','Coumarine',['coumarine'],['coumarin'],'Fève tonka, foin coupé.'],
+['cinnamal','Cinnamal',['aldehyde cinnamique'],['cinnamal','cinnamaldehyde'],'Cannelle.'],
+['cinnamyl','Alcool cinnamique',['alcool cinnamique'],['cinnamyl alcohol'],'Notes de cannelle et jacinthe.'],
+['hydroxycit','Hydroxycitronellal',['hydroxycitronellal'],['hydroxycitronellal'],'Notes de muguet.'],
+['benzylalc','Alcool benzylique',['alcool benzylique'],['benzyl alcohol'],'Jasmin ; sert aussi de conservateur.'],
+['benzylbenz','Benzoate de benzyle',['benzoate de benzyle'],['benzyl benzoate'],'Baume du Pérou, ylang-ylang.'],
+['benzylsal','Salicylate de benzyle',['salicylate de benzyle'],['benzyl salicylate'],'Notes florales, crèmes solaires parfumées.'],
+['benzylcin','Cinnamate de benzyle',['cinnamate de benzyle'],['benzyl cinnamate'],'Baumes résineux.'],
+['farnesol','Farnésol',['farnesol'],['farnesol'],'Tilleul, muguet ; déodorants.'],
+['hexylcin','Hexyl cinnamal',['hexyl cinnamal'],['hexyl cinnamal','hexylcinnamaldehyde'],'Notes de jasmin, lessives.'],
+['amylcin','Amyl cinnamal',['amyl cinnamal'],['amyl cinnamal'],'Notes de jasmin.'],
+['ionone','Alpha-isométhyl ionone',['alpha isomethyl ionone'],['alpha isomethyl ionone'],'Notes de violette et d\'iris.'],
+['anisalc','Alcool anisique',['alcool anisique'],['anise alcohol','anisyl alcohol'],'Notes d\'anis et d\'aubépine.'],
+['oakmoss','Mousse de chêne',['mousse de chene'],['evernia prunastri','oakmoss','oak moss'],'Parfums chyprés et boisés.'],
+['treemoss','Mousse d\'arbre',['mousse d arbre'],['evernia furfuracea','treemoss'],'Parfums boisés.']
+];
+F.forEach(f=>D.push({id:f[0],n:f[1],u:'cm',fr:f[2],en:f[3],d:"Allergène de parfum reconnu : il doit être nommé sur l'étiquette au-delà d'une faible quantité.",o:f[4]+' On le trouve dans les cosmétiques, lessives, nettoyants et bougies parfumées.',r:'Parfumer.',off:1,s:FRAG}));
+
+const HZ=[
+{k:['h317','peut provoquer une allergie cutanee','may cause an allergic skin reaction'],t:'H317',e:"Peut provoquer une allergie cutanée.",en:'May cause an allergic skin reaction.'},
+{k:['h334','allergie ou d asthme','allergy or asthma symptoms'],t:'H334',e:"Peut provoquer des symptômes allergiques ou d'asthme, ou des difficultés respiratoires, par inhalation.",en:'May cause allergy or asthma symptoms or breathing difficulties if inhaled.'},
+{k:['euh208','peut produire une reaction allergique','may produce an allergic reaction'],t:'EUH208',e:"Contient une substance sensibilisante en petite quantité : peut produire une réaction allergique chez les personnes sensibles.",en:'Contains a small amount of a sensitising substance: may produce an allergic reaction in sensitive people.'},
+{k:['h315'],t:'H315',e:"Provoque une irritation cutanée.",en:'Causes skin irritation.'},
+{k:['h319'],t:'H319',e:"Provoque une sévère irritation des yeux.",en:'Causes serious eye irritation.'},
+{k:['h335'],t:'H335',e:"Peut irriter les voies respiratoires.",en:'May cause respiratory irritation.'},
+{k:['h314'],t:'H314',e:"Provoque de graves brûlures de la peau et des lésions oculaires.",en:'Causes severe skin burns and eye damage.'},
+{k:['h318'],t:'H318',e:"Provoque des lésions oculaires graves.",en:'Causes serious eye damage.'},
+{k:['euh206'],t:'EUH206',e:"Ne pas utiliser avec d'autres produits : peut libérer des gaz dangereux (chlore).",en:'Do not use together with other products: may release dangerous gases (chlorine).'}
+];
+
+
+const norm = s => ' ' + String(s).toLowerCase().replace(/œ/g,'oe').replace(/æ/g,'ae').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim() + ' ';
+D.forEach(e => { e.keys = [...e.fr, ...e.en].map(norm); e.ex = (e.x || []).map(norm); e.ns = norm(e.n); });
+const byId = Object.fromEntries(D.map(e => [e.id, e]));
+
+let univers = store.get('univers', 'a'); if (!'acm'.includes(univers)) univers = 'a';
+let mine = store.get('ma_liste', []);
+let reacts = store.get('reactions', []);
+const saveMine = () => store.set('ma_liste', mine);
+const saveReacts = () => store.set('reactions', reacts);
+
+const hit = (e, t) => { let tt = t; e.ex.forEach(x => { tt = tt.split(x).join(' '); }); return e.keys.some(k => tt.includes(k)); };
+const entriesIn = t => D.filter(e => hit(e, t));
+const mineHit = t => mine.filter(m => m.t === 'id' ? (byId[m.v] && hit(byId[m.v], t)) : t.includes(norm(m.v)));
+const mineLabel = m => m.t === 'id' ? (byId[m.v] ? byId[m.v].n : m.v) : m.v;
+const inMine = id => mine.some(m => m.t === 'id' && m.v === id);
+
+function parse(txt){
+  const raw = String(txt).replace(/(\d),(\d)/g, '$1‚$2');
+  return raw.split(/[,;•·\n]+|\.\s+/).map(p => p.replace(/‚/g, ',').replace(/^\s*(ingr[ée]dients?|composition|contient|contains)\s*:?\s*/i, '').replace(/\.\s*$/, '').trim())
+    .filter(p => p && p.length < 120 && !/\b(euh|h)\d{3}\b/i.test(p) && !/peut (provoquer|produire|lib[ée]rer)|may (cause|produce)/i.test(p));
+}
+
+/* ---------- Jauges (même dessin que l'Assiette) ---------- */
+const COLORS = ['vert','jaune','orange','rouge'];
+function gauge(label, c, word, hint){
+  return `<div class="gauge ${c == null ? 'unknown' : COLORS[c]}"><div class="gtop"><span class="glab">${esc(label)}</span><span class="gword">${esc(word)}</span></div>
+    <div class="gbar" ${c == null ? '' : `style="--pos:${c}"`}><i></i><i></i><i></i><i></i>${c == null ? '' : '<b></b>'}</div>${hint ? `<p class="ghint">${esc(hint)}</p>` : ''}</div>`;
+}
+function sensGauge(t){
+  if (!mine.length) return gauge(L('Ma sensibilité','My sensitivity'), null, L('Liste vide','List empty'), L('Ajoutez ce à quoi vous réagissez dans « Ma liste » (univers Corps ou Maison) : la jauge s\'active partout.','Add what you react to in “My list” (Body or Home): this gauge then works everywhere.'));
+  const mh = mineHit(t);
+  return mh.length
+    ? gauge(L('Ma sensibilité','My sensitivity'), 3, L('Contient : ','Contains: ') + mh.map(mineLabel).join(', '), L('Rien à voir avec la qualité du produit : c\'est votre réaction à vous.','Nothing to do with product quality: it is about your own reactions.'))
+    : gauge(L('Ma sensibilité','My sensitivity'), 0, L('Rien de votre liste trouvé','Nothing from your list found'), L('Dans la composition disponible. Non trouvé ne veut pas dire « sans risque ».','In the available ingredients. Not found does not mean “risk-free”.'));
+}
+
+/* ---------- Analyse d'une composition (Corps, Maison) ---------- */
+let last = null;
+function openSheet(h){ $('#result-body').innerHTML = h; $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0; }
+function keysOf(pieces){ return [...new Set(pieces.flatMap(x => x.es.length ? x.es.map(e => 'e:' + e.id) : ['t:' + norm(x.p).trim()]))]; }
+
+function analyse({title, subtitle = '', img = '', text, code = '', u = univers}){
+  const t = norm(title + ' ' + text);
+  const found = entriesIn(norm(text));
+  const off = found.filter(e => e.off);
+  const hz = HZ.filter(h => h.k.some(k => t.includes(norm(k))));
+  const pieces = parse(text).map(p => { const pn = norm(p); return {p, es: entriesIn(pn), me: mineHit(pn).length > 0}; });
+  last = {name: title, u, keys: keysOf(pieces), labels: Object.fromEntries(pieces.filter(x => !x.es.length).map(x => ['t:' + norm(x.p).trim(), x.p]))};
+  const n = off.length + hz.length;
+  const c = n === 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : 3;
+  const words = [L('Aucun repère officiel trouvé','No official flag found'), L('À connaître','Worth knowing'), L('Vigilance','Take care'), L('Nombreux repères','Many flags')];
+  let h = `<div class="rhead">${img ? `<img src="${esc(img)}" alt="">` : ''}<div><h2>${esc(title)}</h2>${subtitle ? `<p class="muted">${esc(subtitle)}</p>` : ''}</div></div>`;
+  if (!text.trim()) h += `<div class="soft">${L("La composition de ce produit n'est pas dans la base. Photographiez la liste d'ingrédients au dos : l'analyse se fait sur le téléphone.","This product's ingredients are not in the database. Photograph the ingredient list on the back: the analysis runs on the phone.")}</div><button class="btn" data-photo="1">${L("Photographier les ingrédients","Photograph the ingredients")}</button>`;
+  else {
+    h += gauge(L('Repères officiels','Official flags'), c, words[c] + (n ? ' · ' + n : ''), L('Les mêmes pour tout le monde : allergènes déclarés, substances sensibilisantes, mentions de danger.','The same for everyone: declared allergens, sensitising substances, hazard statements.'));
+    h += sensGauge(norm(text));
+    if (hz.length) h += `<h3>${L("Mentions de danger sur l'étiquette","Hazard statements on the label")}</h3>` + hz.map(x => `<div class="soft"><b>${x.t}</b> · ${esc(L(x.e, x.en))}</div>`).join('');
+    h += `<h3>${L('Composition','Ingredients')}</h3><p class="muted" style="font-size:14px">${L('Touchez un ingrédient en couleur pour ouvrir sa fiche. En gris : pas encore dans le Lexique.','Tap a coloured ingredient to open its card. Grey: not in the Glossary yet.')}</p><div class="ichips">` +
+      pieces.map(x => x.es.length ? `<button class="ichip${x.me ? ' me' : x.es[0].off ? ' of' : ''}" data-f="${x.es[0].id}">${esc(x.p)}</button>` : `<span class="ichip">${esc(x.p)}</span>`).join('') + `</div>`;
+    h += `<div class="nuance">${L('Un ingrédient non trouvé dans la composition disponible ne veut pas dire « sans risque ». Une note officielle ne dit rien de votre sensibilité personnelle, et inversement.','An ingredient not found in the available list does not mean “risk-free”. An official flag says nothing about your personal sensitivity, and the other way round.')}</div>`;
+    h += `<button class="btn react" data-react="1">${L("J'ai réagi à ce produit","I reacted to this product")}</button>`;
+  }
+  h += feedback(title, code);
+  h += `<p class="source">${L('Sources : ','Sources: ')}${esc(L('règlement INCO (UE) 1169/2011 ; règlement cosmétique (CE) 1223/2009 et (UE) 2023/1545 ; règlement CLP (CE) 1272/2008 ; règlement détergents (CE) 648/2004. Données produit : Open Beauty Facts, Open Products Facts, Open Food Facts.','EU regulations 1169/2011 (food allergens), 1223/2009 and 2023/1545 (cosmetics), 1272/2008 (CLP), 648/2004 (detergents). Product data: Open Beauty Facts, Open Products Facts, Open Food Facts.'))}</p>`;
+  openSheet(h);
+}
+function feedback(title, code){
+  const mail = window.CONTACT_EMAIL; if (!mail) return '';
+  const body = `${L('Produit : ','Product: ')}${title}${code ? ' (code ' + code + ')' : ''}\n${L('Univers : ','Area: ')}${U[univers]}\n\n${L('Mon avis :','My feedback:')}\n`;
+  return `<a class="btn alt" href="mailto:${encodeURIComponent(mail)}?subject=${encodeURIComponent(L('Mon avis sur Juste une Assiette','My feedback on Juste une Assiette'))}&body=${encodeURIComponent(body)}">${L('Donner mon avis sur ce résultat','Give feedback on this result')}</a>`;
+}
+
+/* ---------- Recherche par code-barres : bases ouvertes et gratuites ---------- */
+const BASES = {
+  beauty: 'https://world.openbeautyfacts.org/api/v2/product/',
+  products: 'https://world.openproductsfacts.org/api/v2/product/',
+  food: 'https://world.openfoodfacts.org/api/v2/product/'
+};
+const FIELDS = 'product_name,product_name_fr,product_name_en,brands,ingredients_text,ingredients_text_fr,ingredients_text_en,image_front_small_url';
+async function lookup(code){
+  const st = $('#scan-status'); st.textContent = L('Recherche du produit…','Looking up the product…');
+  const order = univers === 'c' ? ['beauty','products','food'] : ['products','beauty','food'];
+  let p = null, any = false;
+  for (const b of order){
+    try {
+      const r = await fetch(BASES[b] + encodeURIComponent(code) + '.json?fields=' + FIELDS);
+      any = true;
+      const j = await r.json();
+      if (j.status === 1 && j.product){ p = j.product; break; }
+    } catch(e){}
+  }
+  st.textContent = '';
+  if (!any){ st.textContent = L("Pas de connexion pour l'instant. Vous pouvez photographier la liste d'ingrédients : l'analyse se fait sur le téléphone.","No connection right now. You can photograph the ingredient list: the analysis runs on the phone."); return; }
+  if (!p){
+    openSheet(`<h2>${L('Produit inconnu','Unknown product')}</h2><div class="soft">${L('Le code ','Code ')}${esc(code)}${L(" n'est pas encore dans les bases ouvertes. Les produits ménagers et cosmétiques y sont moins nombreux que l'alimentaire : la photo de la liste d'ingrédients est souvent le plus sûr."," is not in the open databases yet. Household and cosmetic products are fewer there than food: a photo of the ingredient list is often the surest way.")}</div><button class="btn" data-photo="1">${L('Photographier les ingrédients','Photograph the ingredients')}</button><p class="source">${L('Vous pouvez aussi ajouter ce produit sur openbeautyfacts.org ou openproductsfacts.org pour aider les suivants.','You can also add this product on openbeautyfacts.org or openproductsfacts.org to help others.')}</p>`);
+    return;
+  }
+  const text = (LANG === 'en' ? p.ingredients_text_en || p.ingredients_text || p.ingredients_text_fr : p.ingredients_text_fr || p.ingredients_text || p.ingredients_text_en) || '';
+  const title = (LANG === 'en' ? p.product_name_en || p.product_name : p.product_name_fr || p.product_name) || L('Produit sans nom','Unnamed product');
+  remember(title, code);
+  analyse({title, subtitle: p.brands || '', img: p.image_front_small_url || '', text, code});
+}
+function remember(title, code){
+  const k = 'historique_' + univers;
+  const h = store.get(k, []).filter(x => x.code !== code); h.unshift({title, code}); store.set(k, h.slice(0, 12)); renderHistory();
+}
+function renderHistory(){
+  if (univers === 'a') return;
+  const h = store.get('historique_' + univers, []);
+  $('#history').innerHTML = h.length ? `<h3>${L('Derniers scans','Recent scans')}</h3>` + h.map(x => `<button class="chip" data-xcode="${esc(x.code)}">${esc(x.title)}</button>`).join('') : '';
+}
+function analyseText(text){
+  analyse({title: L("Liste d'ingrédients","Ingredient list"), subtitle: L('Analyse du texte','Text analysis'), text});
+}
+
+/* ---------- Bloc ajouté aux résultats de l'Assiette ---------- */
+function foodBlock(ev){
+  const text = [ev.title, ev.text || ''].join(' ');
+  const pieces = parse(ev.text || '').map(p => ({p, es: entriesIn(norm(p))}));
+  last = {name: ev.title, u: 'a', keys: keysOf(pieces), labels: Object.fromEntries(pieces.filter(x => !x.es.length).map(x => ['t:' + norm(x.p).trim(), x.p]))};
+  const allerg = entriesIn(norm(ev.text || '')).filter(e => e.u.includes('a') && e.s === INCO);
+  let h = sensGauge(norm(text));
+  if (allerg.length) h += `<p class="muted" style="font-size:14px">${L('Allergènes à déclaration obligatoire repérés : ','Mandatory allergens spotted: ')}${allerg.map(e => `<button class="ichip" data-f="${e.id}">${esc(e.n)}</button>`).join(' ')}</p>`;
+  if (ev.text) h += `<button class="btn alt react" data-react="1">${L("J'ai réagi à ce produit","I reacted to this product")}</button>`;
+  return h;
+}
+
+/* ---------- Fiches du Lexique ---------- */
+function fiche(id){
+  const e = byId[id]; if (!e) return;
+  openSheet(`<h2>${esc(e.n)}</h2><p>${[...e.u].map(u => `<span class="upill u-${u}">${U[u]}</span>`).join(' ')}</p>
+  ${LANG === 'en' ? '<p class="muted" style="font-size:14px">Card in French for now; the English version is coming.</p>' : ''}
+  <dl class="fiche"><dt>${L("Ce que c'est","What it is")}</dt><dd>${esc(e.d)}</dd>
+  <dt>${L('Autres noms en français','Names in French')}</dt><dd>${esc(e.fr.join(', '))}</dd>
+  <dt>${L('En anglais et en langage INCI','In English and INCI')}</dt><dd>${esc(e.en.join(', '))}</dd>
+  <dt>${L('Où on le trouve','Where it is found')}</dt><dd>${esc(e.o)}</dd>
+  <dt>${L('À quoi ça sert','What it is for')}</dt><dd>${esc(e.r)}</dd>
+  <dt>${e.off ? L('Repère officiel','Official flag') : L('Statut','Status')}</dt><dd>${e.off ? L('Compte dans la jauge « Repères officiels ».','Counts in the “Official flags” gauge.') : L("Ne compte que dans votre jauge personnelle, si vous l'ajoutez à votre liste.",'Counts only in your personal gauge, if you add it to your list.')}</dd>
+  <dt>Source</dt><dd>${esc(e.s)}</dd></dl>
+  <button class="btn ${inMine(id) ? 'alt' : ''}" data-tog="${id}">${inMine(id) ? L('Retirer de ma liste','Remove from my list') : L('Ajouter à ma liste','Add to my list')}</button>`);
+}
+
+/* ---------- Ma liste ---------- */
+function renderListe(){
+  const v = $('#v-liste');
+  if (!v.dataset.ready){
+    v.innerHTML = `<h2>${L('Ma liste de sensibilités','My sensitivities')}</h2><p class="lead">${L("Ajoutez ce à quoi vous réagissez. L'appli le repère ensuite sous tous ses noms, en français, en anglais et en langage INCI, dans les trois univers.",'Add what you react to. The app then spots it under all its names, in French, English and INCI, across all three areas.')}</p>
+      <input type="search" id="lq" placeholder="${L('Chercher : lait, parfum, lavande…','Search: milk, fragrance, lavender…')}" aria-label="${L('Chercher un ingrédient','Search an ingredient')}">
+      <div id="lsugg"></div><div id="lmine"></div><p class="source">${L("Votre liste reste uniquement sur ce téléphone. Elle n'est envoyée nulle part.",'Your list stays on this phone only. It is never sent anywhere.')}</p>`;
+    v.dataset.ready = 1;
+    $('#lq').addEventListener('input', renderSugg);
+  }
+  $('#lmine').innerHTML = mine.length ? '<ul class="xlist">' + mine.map((m, i) => `<li><span>${m.t === 'id' && byId[m.v] ? [...byId[m.v].u].map(u => `<i class="udot u-${u}"></i>`).join('') : ''} ${esc(mineLabel(m))}${m.t === 'id' ? '' : ` <small style="display:inline">${L('(mot libre)','(free word)')}</small>`}</span><button class="link" data-rm="${i}" aria-label="${L('Retirer','Remove')} ${esc(mineLabel(m))}">${L('Retirer','Remove')}</button></li>`).join('') + '</ul>' : `<div class="soft">${L("Votre liste est vide pour l'instant.",'Your list is empty for now.')}</div>`;
+}
+function renderSugg(){
+  const q = $('#lq').value.trim(), qn = norm(q).trim();
+  if (!qn){ $('#lsugg').innerHTML = ''; return; }
+  const res = D.filter(e => !inMine(e.id) && (e.ns.includes(qn) || e.keys.some(k => k.trim().startsWith(qn) || k.includes(' ' + qn)))).slice(0, 6);
+  const exact = D.some(e => e.ns.trim() === qn);
+  $('#lsugg').innerHTML = '<ul class="xlist">' + res.map(e => `<li><span>${[...e.u].map(u => `<i class="udot u-${u}"></i>`).join('')} ${esc(e.n)}</span><button class="link" data-add="${e.id}">${L('Ajouter','Add')}</button></li>`).join('') +
+    (exact ? '' : `<li><span>« ${esc(q)} »</span><button class="link" data-free="1">${L('Ajouter comme mot libre','Add as a free word')}</button></li>`) + '</ul>';
+}
+
+/* ---------- J'ai réagi ---------- */
+function renderReagi(){
+  const v = $('#v-reagi');
+  let h = `<h2>${L("Les produits auxquels j'ai réagi","Products I reacted to")}</h2><p class="lead">${L("Après une analyse, touchez « J'ai réagi à ce produit ». Dès deux produits, l'appli cherche les ingrédients qu'ils ont en commun.","After an analysis, tap “I reacted to this product”. From two products on, the app looks for the ingredients they share.")}</p>`;
+  h += reacts.length ? '<ul class="xlist">' + reacts.map((p, i) => `<li><span><i class="udot u-${p.u}"></i> ${esc(p.name)} <small style="display:inline">· ${U[p.u]}</small></span><button class="link" data-rr="${i}">${L('Retirer','Remove')}</button></li>`).join('') + '</ul>' : `<div class="soft">${L("Aucun produit signalé pour l'instant.",'No product reported yet.')}</div>`;
+  h += `<h3>${L('Ingrédients en commun','Shared ingredients')}</h3>`;
+  if (reacts.length < 2){ h += `<p class="muted">${L('Il faut au moins deux produits pour chercher des ingrédients en commun.','At least two products are needed to look for shared ingredients.')}</p>`; v.innerHTML = h; return; }
+  const cnt = {}, lab = {};
+  reacts.forEach(p => { p.keys.forEach(k => { cnt[k] = (cnt[k] || 0) + 1; }); Object.assign(lab, p.labels || {}); });
+  const com = Object.keys(cnt).filter(k => cnt[k] > 1).sort((a, b) => cnt[b] - cnt[a]);
+  const name = k => k.startsWith('e:') ? (byId[k.slice(2)] || {n: k.slice(2)}).n : (lab[k] || k.slice(2));
+  const per = k => LANG === 'en' ? `in ${cnt[k]} of ${reacts.length} products` : `dans ${cnt[k]} produits sur ${reacts.length}`;
+  h += com.length ? '<ul class="xlist">' + com.map(k => `<li style="display:block"><div>${k.startsWith('e:') ? `<button class="ichip of" data-f="${k.slice(2)}">${esc(name(k))}</button>` : esc(name(k))} <small style="display:inline">· ${per(k)}</small></div><div class="cbar"><i style="width:${Math.round(cnt[k] / reacts.length * 100)}%"></i></div></li>`).join('') + '</ul>' : `<p class="muted">${L("Aucun ingrédient commun repéré pour l'instant.",'No shared ingredient spotted yet.')}</p>`;
+  h += `<div class="nuance">${L("Ces ingrédients reviennent dans les produits que vous avez signalés. C'est une piste, un point de départ, et en aucun cas un aboutissement. Seul un allergologue peut confirmer une allergie : vous pouvez lui montrer cette liste.",'These ingredients come up in the products you reported. It is a lead, a starting point, and never a conclusion. Only an allergist can confirm an allergy: you can show them this list.')}</div><button class="btn" id="cpsum">${L("Copier pour l'allergologue",'Copy for the allergist')}</button><div id="cpout"></div>`;
+  v.innerHTML = h;
+  v.dataset.sum = [L("Produits auxquels j'ai réagi :",'Products I reacted to:'), ...reacts.map(p => '- ' + p.name + ' (' + U[p.u] + ')'), '', L('Ingrédients en commun :','Shared ingredients:'), ...com.map(k => '- ' + name(k) + ' : ' + per(k)), '', L("Piste de départ établie avec l'appli Juste une Assiette, à confirmer par un allergologue.",'Starting point found with the Juste une Assiette app, to be confirmed by an allergist.')].join('\n');
+}
+
+/* ---------- Lexique ---------- */
+let lf = 'all';
+function renderLexique(){
+  const v = $('#v-lexique');
+  if (!v.dataset.ready){
+    v.innerHTML = `<h2>${L('Lexique','Glossary')}</h2><p class="lead">${L("Chaque ingrédient a sa fiche : ce que c'est, ses autres noms, où on le trouve.",'Each ingredient has its card: what it is, its other names, where it is found.')}</p>
+      <input type="search" id="xq" placeholder="${L('Chercher : caséine, linalool…','Search: casein, linalool…')}" aria-label="${L('Chercher','Search')}"><div id="xf" class="xf"></div><ul class="list" id="xl"></ul>`;
+    v.dataset.ready = 1; $('#xq').addEventListener('input', renderLexique);
+  }
+  $('#xf').innerHTML = [['all', L('Tout','All')], ['a', U.a], ['c', U.c], ['m', U.m]].map(([k, l]) => `<button class="chip" data-lf="${k}" aria-pressed="${lf === k}">${l}</button>`).join('');
+  const qn = norm($('#xq').value).trim();
+  const list = D.filter(e => (lf === 'all' || e.u.includes(lf)) && (!qn || e.ns.includes(qn) || e.keys.some(k => k.includes(qn)))).sort((a, b) => a.n.localeCompare(b.n, 'fr'));
+  $('#xl').innerHTML = list.length ? list.map(e => `<li><button data-f="${e.id}">${[...e.u].map(u => `<i class="udot u-${u}"></i>`).join('')}<span><b>${esc(e.n)}</b><small>${esc([...e.fr, ...e.en].slice(0, 4).join(', '))}</small></span></button></li>`).join('') : `<li class="soft">${L('Rien trouvé. Ce nom manque peut-être : signalez-le via « Donner mon avis ».','Nothing found. This name may be missing: report it with “Give feedback”.')}</li>`;
+}
+
+/* ---------- Univers ---------- */
+const UB = {a: '#a8bf9f', c: '#93cdf2', m: '#ebc57f'};
+let baseHint = null, basePh = null;
+function setU(u){
+  univers = u; store.set('univers', u);
+  document.documentElement.dataset.u = u;
+  document.querySelectorAll('.uni button').forEach(b => b.setAttribute('aria-pressed', b.dataset.u === u));
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = UB[u];
+  const hint = $('#viewfinder .hint'), ph = $('#ing-text');
+  if (baseHint == null){ baseHint = hint.textContent; basePh = ph.placeholder; }
+  hint.textContent = u === 'a' ? baseHint : u === 'c' ? L("Posez le code-barres du soin dans l'assiette","Place the skincare barcode on the plate") : L("Posez le code-barres du produit dans l'assiette","Place the product barcode on the plate");
+  ph.placeholder = u === 'a' ? basePh : u === 'c' ? 'Ex. : Aqua, Glycerin, Parfum, Linalool, Limonene…' : L('Ex. : eau, savon, parfum, benzisothiazolinone…','E.g. water, soap, perfume, benzisothiazolinone…');
+  $('#univers-sub').textContent = u === 'a' ? '' : u === 'c' ? L('Gel douche, crèmes, maquillage, solaires : la liste INCI est obligatoire, tout se lit.','Shower gel, creams, make-up, sunscreen: the INCI list is mandatory, so everything can be read.') : L('Ménage, peinture, bricolage, auto, bougies : on lit les ingrédients et les mentions de danger.','Cleaning, paint, DIY, car care, candles: we read the ingredients and hazard statements.');
+  const cur = document.querySelector('nav button[aria-current=page]');
+  if (cur && getComputedStyle(cur).display === 'none') document.querySelector('nav button[data-tab=scan]').click();
+  if (u === 'a'){ const hb = $('#history'); hb.innerHTML = ''; if (window.APP && APP.renderHistory) APP.renderHistory(); } else renderHistory();
+}
+
+/* ---------- Événements ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('button,[data-photo]'); if (!b) return;
+  if (b.closest('.uni') && b.dataset.u) return setU(b.dataset.u);
+  if (b.dataset.f) return fiche(b.dataset.f);
+  if (b.dataset.photo){ $('#result').hidden = true; document.body.classList.remove('sheet-open'); $('#ing-photo').click(); return; }
+  if (b.dataset.react && last){ reacts.push({...last, date: Date.now()}); saveReacts(); b.textContent = L("Ajouté à « J'ai réagi »",'Added to “I reacted”'); b.disabled = true; return; }
+  if (b.dataset.tog){ const id = b.dataset.tog; if (inMine(id)) mine = mine.filter(m => !(m.t === 'id' && m.v === id)); else mine.push({t: 'id', v: id}); saveMine(); fiche(id); if (!$('#v-liste').hidden) renderListe(); return; }
+  if (b.dataset.add){ mine.push({t: 'id', v: b.dataset.add}); saveMine(); $('#lq').value = ''; renderSugg(); renderListe(); return; }
+  if (b.dataset.free){ const v = $('#lq').value.trim(); if (v){ mine.push({t: 'mot', v}); saveMine(); } $('#lq').value = ''; renderSugg(); renderListe(); return; }
+  if (b.dataset.rm != null){ mine.splice(+b.dataset.rm, 1); saveMine(); renderListe(); return; }
+  if (b.dataset.rr != null){ reacts.splice(+b.dataset.rr, 1); saveReacts(); renderReagi(); return; }
+  if (b.dataset.lf){ lf = b.dataset.lf; renderLexique(); return; }
+  if (b.dataset.xcode){ lookup(b.dataset.xcode); return; }
+  if (b.id === 'cpsum'){ const s = $('#v-reagi').dataset.sum; const fb = () => { $('#cpout').innerHTML = '<textarea readonly style="margin-top:10px;min-height:160px"></textarea>'; const ta = $('#cpout textarea'); ta.value = s; ta.select(); };
+    try { navigator.clipboard.writeText(s).then(() => { b.textContent = L('Copié','Copied'); }, fb); } catch(err){ fb(); } return; }
+  if (b.dataset.tab === 'liste') renderListe();
+  if (b.dataset.tab === 'reagi') renderReagi();
+  if (b.dataset.tab === 'lexique') renderLexique();
+});
+
+/* Sources dans l'onglet Infos */
+const info = $('#info-feedback');
+if (info) info.insertAdjacentHTML('beforebegin', `<h3>${L('Corps et Maison','Body and Home')}</h3><p>${L("Deux jauges ici aussi. <b>Repères officiels</b> : allergènes à déclarer, substances classées sensibilisantes, mentions de danger (H317, EUH208…), les mêmes pour tout le monde. <b>Ma sensibilité</b> : ce que vous avez mis dans votre liste, sous tous ses noms. Point de départ, jamais aboutissement : seul un allergologue confirme une allergie.","Two gauges here too. <b>Official flags</b>: allergens to declare, substances classed as sensitising, hazard statements (H317, EUH208…), the same for everyone. <b>My sensitivity</b>: what you put in your list, under all its names. A starting point, never a conclusion: only an allergist confirms an allergy.")}</p><p class="muted" style="font-size:14px">${L('Sources : règlements européens INCO 1169/2011, cosmétique 1223/2009 et 2023/1545, CLP 1272/2008, détergents 648/2004. Données produit : Open Beauty Facts, Open Products Facts.','Sources: EU regulations 1169/2011, 1223/2009 and 2023/1545, 1272/2008, 648/2004. Product data: Open Beauty Facts, Open Products Facts.')}</p>`);
+
+if (LANG === 'en'){
+  [['liste','My list'],['reagi','I reacted'],['lexique','Glossary']].forEach(([t, l]) => { const s = document.querySelector(`nav [data-tab=${t}] span`); if (s) s.textContent = l; });
+  document.querySelectorAll('.uni button').forEach(b => { b.textContent = U[b.dataset.u]; });
+}
+window.EXT = {get u(){ return univers; }, lookup, analyseText, foodBlock};
+setU(univers);
+})();
