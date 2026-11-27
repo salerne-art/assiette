@@ -1,0 +1,16 @@
+{
+  "name": "Juste une Assiette",
+  "short_name": "Assiette",
+  "description": "Scanner doux et nuancé : histamine, additifs et qualité des aliments.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbfcfa",
+  "theme_color": "#2f5d4a",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
