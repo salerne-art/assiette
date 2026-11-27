@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Juste une Assiette</title>
-<meta name="theme-color" content="#2f5d4a">
+<meta name="theme-color" content="#8fd2a7">
 <meta name="description" content="Scanner doux et nuancé : histamine, additifs et qualité des aliments. Information, pas un avis médical.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,6 +28,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 body.sheet-open{overflow:hidden}
 header{background:var(--deep);color:light-dark(#fff,#0f1612);padding:calc(18px + env(safe-area-inset-top)) max(5vw,18px) 22px}
+header{display:flex;gap:14px;align-items:center}header .logo{width:56px;height:56px;border-radius:14px;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 header h1{margin:0;font-size:28px;line-height:1.05;font-weight:800}
 header p{margin:4px 0 0;opacity:.85;font-size:15px}
 main{max-width:640px;margin:0 auto;padding:20px max(4vw,16px)}
@@ -117,7 +118,7 @@ nav button[aria-current=page]{color:var(--deep);font-weight:800}
 </style>
 </head>
 <body>
-<header><h1>Juste une Assiette</h1><p>Scanner, comprendre, choisir en douceur.</p></header>
+<header><img class="logo" src="icon-192.png" alt=""><div><h1>Juste une Assiette</h1><p>Scanner, comprendre, choisir en douceur.</p></div></header>
 
 <main>
 <!-- Scanner -->
