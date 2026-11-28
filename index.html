@@ -161,6 +161,10 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
 .chip.tex.like{background:#dcefe0;border-color:#6aa57a;color:#1f5a33}.chip.tex.dislike{background:#f6d6d0;border-color:#c45a47;color:#8e2e22;text-decoration:line-through}
 .profilebar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:10px 14px;margin:0 0 10px;font-size:15px}
 .profilebar b{font-weight:800}
+.profilebar>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.profilebar #edit-profile{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:0;cursor:pointer;color:var(--accent);font:800 12px Nunito,sans-serif}
+.profilebar #edit-profile .pen{width:40px;height:40px;border-radius:50%;background:var(--accent);display:grid;place-items:center}
+.profilebar #edit-profile svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cmp summary{font-weight:800}
 .cmp li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .hubgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 18px}

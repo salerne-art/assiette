@@ -448,7 +448,7 @@ document.addEventListener('change', e => { if (e.target.id === 'opt-compare') st
 function renderProfileBar(){
   const el = $('#profilebar'); if (!el) return;
   const m = me(), names = m.profiles.map(p => PROFILES[p].n);
-  el.innerHTML = `<span>${PL('Mon profil : ','My profile: ')}<b>${esc(names.join(', ') || PL('sans contrainte','no restrictions'))}</b></span><button class="link" id="edit-profile">${PL('Modifier','Edit')}</button>`;
+  el.innerHTML = `<span>${PL('Mon profil : ','My profile: ')}<b>${esc(names.join(', ') || PL('sans contrainte','no restrictions'))}</b></span><button id="edit-profile" aria-label="${PL('Modifier mon profil','Edit my profile')}"><span>${PL('Modifier','Edit')}</span><span class="pen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span></button>`;
 }
 function openProfile(){
   $('#result').hidden = true; document.body.classList.remove('sheet-open');
