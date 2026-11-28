@@ -286,7 +286,10 @@ function renderLexique(){
   const v = $('#v-lexique');
   if (!v.dataset.ready){
     v.innerHTML = `<h2>${L('Lexique','Glossary')}</h2><p class="lead">${L("Chaque ingrédient a sa fiche : ce que c'est, ses autres noms, où on le trouve.",'Each ingredient has its card: what it is, its other names, where it is found.')}</p>
-      <input type="search" id="xq" placeholder="${L('Chercher : caséine, linalool…','Search: casein, linalool…')}" aria-label="${L('Chercher','Search')}"><div id="xf" class="xf"></div><ul class="list" id="xl"></ul>`;
+      <div id="xday"></div><input type="search" id="xq" placeholder="${L('Chercher : caséine, linalool…','Search: casein, linalool…')}" aria-label="${L('Chercher','Search')}"><div id="xf" class="xf"></div><ul class="list" id="xl"></ul>`;
+    const d = new Date(), seed = d.getFullYear() * 1000 + Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+    const e = D[seed % D.length];
+    $('#xday').innerHTML = `<div class="soft" style="margin:0 0 14px"><p style="margin:0;font-size:14px;color:var(--muted)">${L('Ingrédient du jour','Ingredient of the day')}</p><h3 style="margin:2px 0 6px">${esc(e.n)}</h3><p style="margin:0 0 6px">${esc(e.d)}</p><p style="margin:0;font-size:15px"><b>${L('Où on le trouve : ','Where it is found: ')}</b>${esc(e.o)}</p><button class="link" data-lx="${e.id}" style="padding:0;margin-top:6px">${L('Voir la fiche','See the card')}</button></div>`;
     v.dataset.ready = 1; $('#xq').addEventListener('input', renderLexique);
   }
   $('#xf').innerHTML = [['all', L('Tout','All')], ['a', U.a], ['c', U.c], ['m', U.m]].map(([k, l]) => `<button class="chip" data-lf="${k}" aria-pressed="${lf === k}">${l}</button>`).join('');
