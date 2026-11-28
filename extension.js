@@ -379,7 +379,7 @@ function renderLexique(){
 }
 
 /* ---------- Univers ---------- */
-const UB = {a: '#a8bf9f', c: '#93cdf2', m: '#ebc57f', v: '#d4b5d8', n: '#e9ad8f'};
+const UB = {a: '#a8bf9f', c: '#93cdf2', m: '#ebc57f', v: '#d95f86', n: '#e9ad8f'};
 let baseHint = null, basePh = null;
 function setU(u){
   if (u !== univers && window.track) window.track('univers-' + u);
