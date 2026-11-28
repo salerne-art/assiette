@@ -232,6 +232,11 @@ function renderResult(ev){
   if (det.length) h += `<details open><summary>${T('Pourquoi ce résultat')}</summary><ul class="why">${det.join('')}</ul></details>`;
 
   if (ev.questions.length) h += `<details ${ev.source === 'plat' ? 'open' : ''}><summary>${T('Questions à poser')}</summary><ul class="qs">${ev.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></details>`;
+  if (ev.code){
+    const fr = friendsWith(ev.code);
+    if (fr.length) h += `<div class="soft"><b>✓ ${esc(LANG === 'en' ? 'In the trusted list of ' : 'Dans la liste de confiance de ')}${esc(fr.join(', '))}</b></div>`;
+    h += `<button class="btn alt" id="trust">${isTrusted(ev.code) ? (LANG === 'en' ? 'My trusted product ✓' : 'Mon produit de confiance ✓') : (LANG === 'en' ? 'Add to my trusted products' : 'Ajouter à mes produits de confiance')}</button>`;
+  }
   if (!ev.empty) h += `<button class="btn alt" id="keep">${LANG === 'en' ? 'Keep in the basket' : 'Garder dans le panier'}</button>`;
   if (!ev.empty && !h.includes('id="add-day"')) h += `<button class="btn alt" id="ate">${LANG === 'en' ? 'I ate this' : "J'ai mangé ça"}</button>`;
   if (window.EXT) h += EXT.foodBlock(ev);
@@ -256,6 +261,9 @@ $('#result-body').addEventListener('click', e => {
     m.ok = m.ok.includes(n) ? m.ok.filter(x => x !== n) : m.ok.concat(n);
     savePeople(); const y = $('#result').scrollTop; renderResult(lastEv); $('#result').scrollTop = y; renderSearch();
     return;
+  }
+  if (e.target.closest('#trust')){
+    toggleTrust(lastEv); const b = e.target.closest('#trust'); b.textContent = isTrusted(lastEv.code) ? (LANG === 'en' ? 'My trusted product ✓' : 'Mon produit de confiance ✓') : (LANG === 'en' ? 'Add to my trusted products' : 'Ajouter à mes produits de confiance'); return;
   }
   if (e.target.closest('#keep')){
     basketAdd(lastEv); const b = e.target.closest('#keep'); b.textContent = LANG === 'en' ? 'In the basket' : 'Dans le panier'; b.disabled = true; return;
@@ -378,28 +386,45 @@ $('#result-close').addEventListener('click', () => { try { speechSynthesis.cance
 
 /* ---------- Open Food Facts ---------- */
 const OFF_FIELDS = 'serving_size,serving_quantity,product_name_en,ingredients_text_en,product_name_fr,product_name,brands,ingredients_text_fr,ingredients_text,additives_tags,nova_group,labels_tags,categories_tags,nutriments,image_front_small_url';
+/* Mémoire des produits : chaque produit trouvé reste sur le téléphone, pour répondre hors ligne */
+const PCACHE = 'produits';
+function cacheProduct(code, p){
+  const n = p.nutriments || {};
+  const keep = {product_name: p.product_name, product_name_fr: p.product_name_fr, product_name_en: p.product_name_en, brands: p.brands,
+    ingredients_text: p.ingredients_text, ingredients_text_fr: p.ingredients_text_fr, ingredients_text_en: p.ingredients_text_en,
+    additives_tags: p.additives_tags, nova_group: p.nova_group, labels_tags: p.labels_tags, categories_tags: (p.categories_tags || []).slice(0, 12), serving_quantity: p.serving_quantity,
+    nutriments: {carbohydrates_100g: n.carbohydrates_100g, sugars_100g: n.sugars_100g, fat_100g: n.fat_100g, fiber_100g: n.fiber_100g, 'energy-kcal_100g': n['energy-kcal_100g'], 'energy-kcal_serving': n['energy-kcal_serving'], carbohydrates_serving: n.carbohydrates_serving}, _t: Date.now()};
+  const all = store.get(PCACHE, {}); all[code] = keep;
+  const codes = Object.keys(all); if (codes.length > 1500) codes.sort((x, y) => all[x]._t - all[y]._t).slice(0, codes.length - 1500).forEach(k => delete all[k]);
+  store.set(PCACHE, all);
+}
+const cachedProduct = code => (store.get(PCACHE, {}))[code] || null;
 async function lookup(code){
   if (window.EXT && EXT.u !== 'a') return EXT.lookup(code);
   status(T('Recherche du produit…'));
+  let p = null, offline = false;
   try {
     const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`);
     const j = await r.json();
     if (j.status !== 1 || !j.product){ status(''); return notFound(code); }
-    const p = j.product, n = p.nutriments || {};
-    const text = (LANG === 'en' ? p.ingredients_text_en || p.ingredients_text || p.ingredients_text_fr : p.ingredients_text_fr || p.ingredients_text || p.ingredients_text_en) || '';
-    const labels = (p.labels_tags || []).join(' ');
-    const ev = evaluate({
-      title: (LANG === 'en' ? p.product_name_en || p.product_name || p.product_name_fr : p.product_name_fr || p.product_name) || T('Produit sans nom'), subtitle: p.brands || '', img: p.image_front_small_url || '',
-      text, cats: p.categories_tags || [], addNums: additivesFromTags(p.additives_tags).concat(additivesFromText(text)).filter((v,i,a) => a.indexOf(v) === i),
-      nova: p.nova_group ? +p.nova_group : null, bio: /organic|bio/.test(labels),
-      code, nutr: {carbs: n.carbohydrates_100g, sugars: n.sugars_100g, fat: n.fat_100g, fiber: n.fiber_100g, kcal: n['energy-kcal_100g'], kcalServing: n['energy-kcal_serving'], carbsServing: n.carbohydrates_serving}, source: 'produit'
-    });
-    ev.portion = +p.serving_quantity > 0 ? +p.serving_quantity : null;
-    if (!ev.portion){ ev.nutr.kcalServing = null; ev.nutr.carbsServing = null; }
-    status(''); remember(ev.title, code); renderResult(ev);
+    p = j.product; cacheProduct(code, p);
   } catch(e){
-    status(T("Pas de connexion pour l'instant. Vous pouvez photographier la liste d'ingrédients : l'analyse se fait sur le téléphone."));
+    p = cachedProduct(code); offline = true;
+    if (!p){ status(LANG === 'en' ? "No connection, and this product hasn't been scanned on this phone yet. You can type or dictate its ingredients: the analysis runs on the phone." : "Pas de connexion, et ce produit n'a pas encore été scanné sur ce téléphone. Vous pouvez taper ou dicter sa composition : l'analyse se fait sur le téléphone."); return; }
   }
+  const n = p.nutriments || {};
+  const text = (LANG === 'en' ? p.ingredients_text_en || p.ingredients_text || p.ingredients_text_fr : p.ingredients_text_fr || p.ingredients_text || p.ingredients_text_en) || '';
+  const labels = (p.labels_tags || []).join(' ');
+  const ev = evaluate({
+    title: (LANG === 'en' ? p.product_name_en || p.product_name || p.product_name_fr : p.product_name_fr || p.product_name) || T('Produit sans nom'), subtitle: (p.brands || '') + (offline ? (LANG === 'en' ? ' · offline, from this phone’s memory' : ' · hors ligne, d’après la mémoire du téléphone') : ''), img: offline ? '' : p.image_front_small_url || '',
+    text, cats: p.categories_tags || [], addNums: additivesFromTags(p.additives_tags).concat(additivesFromText(text)).filter((v,i,a) => a.indexOf(v) === i),
+    nova: p.nova_group ? +p.nova_group : null, bio: /organic|bio/.test(labels),
+    code, nutr: {carbs: n.carbohydrates_100g, sugars: n.sugars_100g, fat: n.fat_100g, fiber: n.fiber_100g, kcal: n['energy-kcal_100g'], kcalServing: n['energy-kcal_serving'], carbsServing: n.carbohydrates_serving}, source: 'produit'
+  });
+  ev.brand = p.brands || '';
+  ev.portion = +p.serving_quantity > 0 ? +p.serving_quantity : null;
+  if (!ev.portion){ ev.nutr.kcalServing = null; ev.nutr.carbsServing = null; }
+  status(''); remember(ev.title, code); renderResult(ev);
 }
 function notFound(code){
   $('#result-body').innerHTML = `<h2>${T('Produit inconnu')}</h2><div class="soft">${T('NOTFOUND', {c: esc(code)})}</div><button class="btn" id="nf-photo">${T('Photographier les ingrédients')}</button><p class="source">${T('Vous pouvez aussi ajouter ce produit sur openfoodfacts.org pour aider les suivants.')}</p>`;
@@ -660,12 +685,93 @@ document.addEventListener('click', e => {
   if (b.dataset.bbio){ const it = basket.find(x => x.id === b.dataset.bbio); if (it){ it.bio = !it.bio; it.args.bio = it.bio; saveBasket(); renderBasket(); } }
 });
 
+
+/* ---------- Mes produits de confiance et liste à partager ---------- */
+const SL = (f, e) => LANG === 'en' ? e : f;
+let trusted = store.get('confiance', []);
+let friends = store.get('listes_amis', []);
+const saveTrusted = () => store.set('confiance', trusted);
+const saveFriends = () => store.set('listes_amis', friends);
+const isTrusted = code => trusted.some(x => x.c === code);
+const friendsWith = code => friends.filter(f => (f.items || []).some(x => x.c === code)).map(f => f.n);
+function toggleTrust(ev){
+  if (!ev || !ev.code) return;
+  if (isTrusted(ev.code)) trusted = trusted.filter(x => x.c !== ev.code);
+  else trusted.push({c: ev.code, t: ev.title, b: ev.brand || ''});
+  saveTrusted(); renderShare();
+}
+const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+function shareData(withAvoid){
+  const avoid = withAvoid && window.EXT && EXT.mineLabels ? EXT.mineLabels() : [];
+  return {n: me().name, items: trusted.map(x => ({c: x.c, t: x.t, b: x.b})), free: store.get('confiance_libre', []), avoid};
+}
+function shareText(d){
+  const base = location.origin + location.pathname;
+  const lines = [SL(`Pour me recevoir à table, ${d.n} :`, `To have me over for a meal, ${d.n}:`), ''];
+  if (d.items.length || d.free.length){
+    lines.push(SL('Mes produits de confiance :', 'My trusted products:'));
+    d.items.forEach(x => lines.push('- ' + x.t + (x.b ? ', ' + x.b : '') + ' (code ' + x.c + ')'));
+    d.free.forEach(x => lines.push('- ' + x));
+  }
+  if (d.avoid.length){ lines.push('', SL('Ce que j’évite :', 'What I avoid:')); d.avoid.forEach(x => lines.push('- ' + x)); }
+  lines.push('', SL('Avec l’appli, scannez en rayon : elle confirme si c’est le bon produit.', 'With the app, scan in the shop: it confirms whether it is the right product.'), base + '#liste=' + b64e(JSON.stringify(d)));
+  return lines.join('\n');
+}
+function renderShare(){
+  const box = $('#partage'); if (!box) return;
+  const free = store.get('confiance_libre', []);
+  let h = `<h3>${SL('Ma liste à partager','My list to share')}</h3><p class="muted" style="font-size:14px">${SL('Pour un repas chez des amis : vos produits de confiance, marque comprise. Ajoutez-les depuis un résultat de scan, ou écrivez-les ici.','For a meal at friends’: your trusted products, brand included. Add them from a scan result, or type them here.')}</p>`;
+  h += trusted.length || free.length ? '<ul class="table-list">' + trusted.map(x => `<li style="justify-content:space-between"><span><b>${esc(x.t)}</b>${x.b ? ` <small style="display:inline">· ${esc(x.b)}</small>` : ''}</span><button class="link" data-tdel="${esc(x.c)}">${SL('Retirer','Remove')}</button></li>`).join('') + free.map((x, i) => `<li style="justify-content:space-between"><span>${esc(x)}</span><button class="link" data-fdel="${i}">${SL('Retirer','Remove')}</button></li>`).join('') + '</ul>' : `<div class="soft">${SL('Aucun produit de confiance pour l’instant.','No trusted product yet.')}</div>`;
+  h += `<div class="row"><input type="text" id="free-item" placeholder="${SL('Ex. : huile d’olive Émile Noël, fruitée','E.g. Émile Noël olive oil, fruity')}" aria-label="${SL('Ajouter un produit','Add a product')}"><button class="btn alt" id="free-add" style="width:auto;padding:0 18px;margin:0">${SL('Ajouter','Add')}</button></div>
+    <label class="check"><input type="checkbox" id="share-avoid"><span>${SL('Joindre ce que j’évite (ma liste de sensibilités)','Include what I avoid (my sensitivities list)')}<small>${SL('À vous de choisir : ce sont des informations personnelles.','Your choice: this is personal information.')}</small></span></label>
+    <button class="btn" id="share-go">${SL('Partager ma liste','Share my list')}</button><div id="share-out"></div>`;
+  if (friends.length) h += `<h3>${SL('Listes reçues','Lists received')}</h3><ul class="table-list">` + friends.map((f, i) => `<li style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(f.n)}</b><button class="link" data-frdel="${i}">${SL('Retirer','Remove')}</button></div><p class="muted" style="margin:4px 0 0;font-size:14px">${esc((f.items || []).map(x => x.t + (x.b ? ' (' + x.b + ')' : '')).concat(f.free || []).join(' · '))}</p>${(f.avoid || []).length ? `<p style="margin:4px 0 0;font-size:14px"><b>${SL('Évite : ','Avoids: ')}</b>${esc(f.avoid.join(', '))}</p>` : ''}</li>`).join('') + '</ul>';
+  box.innerHTML = h;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('#partage button, #import-keep'); if (!b) return;
+  if (b.dataset.tdel){ trusted = trusted.filter(x => x.c !== b.dataset.tdel); saveTrusted(); renderShare(); return; }
+  if (b.dataset.fdel != null){ const f = store.get('confiance_libre', []); f.splice(+b.dataset.fdel, 1); store.set('confiance_libre', f); renderShare(); return; }
+  if (b.dataset.frdel != null){ friends.splice(+b.dataset.frdel, 1); saveFriends(); renderShare(); return; }
+  if (b.id === 'free-add'){ const v = $('#free-item').value.trim(); if (!v) return; const f = store.get('confiance_libre', []); f.push(v); store.set('confiance_libre', f); renderShare(); return; }
+  if (b.id === 'share-go'){
+    const txt = shareText(shareData($('#share-avoid').checked));
+    const show = () => { $('#share-out').innerHTML = '<textarea readonly style="margin-top:10px;min-height:180px"></textarea><p class="muted" style="font-size:14px">' + SL('Copiez ce texte et envoyez-le par message.','Copy this text and send it by message.') + '</p>'; const t = $('#share-out textarea'); t.value = txt; t.select(); };
+    if (navigator.share) navigator.share({title: SL('Ma liste pour un repas','My list for a meal'), text: txt}).catch(show); else show();
+    return;
+  }
+  if (b.id === 'import-keep' && window._import){
+    friends = friends.filter(f => f.n !== window._import.n); friends.push(window._import); saveFriends();
+    b.textContent = SL('Liste gardée','List kept'); b.disabled = true; renderShare(); history.replaceState(null, '', location.pathname);
+  }
+});
+/* Ouverture d'un lien de liste partagée */
+function readSharedLink(){
+  const m = location.hash.match(/#liste=([A-Za-z0-9_-]+)/); if (!m) return;
+  try {
+    const d = JSON.parse(b64d(m[1])); window._import = d;
+    $('#result-body').innerHTML = `<h2>${SL('La liste de ','The list from ')}${esc(d.n)}</h2><p class="lead">${SL('Pour bien recevoir à table, en toute bienveillance.','To welcome them at your table, with care.')}</p>` +
+      ((d.items || []).length || (d.free || []).length ? `<h3>${SL('Ses produits de confiance','Their trusted products')}</h3><ul class="table-list">` + (d.items || []).map(x => `<li><span><b>${esc(x.t)}</b>${x.b ? ` <small style="display:inline">· ${esc(x.b)}</small>` : ''}</span></li>`).join('') + (d.free || []).map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '') +
+      ((d.avoid || []).length ? `<h3>${SL('Ce qu’il ou elle évite','What they avoid')}</h3><p>${esc(d.avoid.join(', '))}</p>` : '') +
+      `<div class="soft">${SL('Gardez cette liste : en rayon, quand vous scannerez un de ces produits, l’appli vous le confirmera.','Keep this list: in the shop, when you scan one of these products, the app will confirm it.')}</div><button class="btn" id="import-keep">${SL('Garder cette liste','Keep this list')}</button>`;
+    $('#result').hidden = false; document.body.classList.add('sheet-open');
+  } catch(e){}
+}
+/* Hors ligne : petit repère visible */
+function offlineBadge(){
+  let el = $('#offline'); if (!el){ el = document.createElement('p'); el.id = 'offline'; el.className = 'offline'; $('main').prepend(el); }
+  el.hidden = navigator.onLine !== false;
+  el.textContent = SL('Hors ligne : l’appli répond avec ce qu’elle connaît déjà.','Offline: the app answers with what it already knows.');
+}
+window.addEventListener('online', offlineBadge); window.addEventListener('offline', offlineBadge);
+
 /* ---------- Tablée ---------- */
 function profileChecks(name, sel){
   return Object.entries(PROFILES).map(([k, p]) => `<label class="check"><input type="checkbox" name="${name}" value="${k}" ${sel.includes(k) ? 'checked' : ''}><span><b>${esc(p.n)}</b><small>${esc(p.d)}</small></span></label>`).join('');
 }
 function renderPeople(){
-  setTimeout(renderBasket);
+  setTimeout(renderBasket); setTimeout(renderShare);
   $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div>${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</li>`).join('');
 }
 $('#people').addEventListener('click', e => {
@@ -703,6 +809,7 @@ function start(){
   renderPeople(); renderSearch(); renderHistory(); renderDay();
   $('#info-feedback').innerHTML = feedbackLink(null);
   $('#mesures').innerHTML = mesuresHTML();
+  readSharedLink();
 }
 if (!people){
   $('#w-checks').innerHTML = profileChecks('wp', ['intolerance']);
@@ -715,6 +822,7 @@ if (!people){
 } else start();
 
 window.APP = {renderHistory};
+offlineBadge();
 
 /* Hors ligne : seulement sur un vrai site (GitHub Pages…) */
 try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(e){}

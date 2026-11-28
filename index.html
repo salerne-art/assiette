@@ -157,6 +157,7 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
 .bigverdict{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-radius:20px;padding:16px 18px;margin:12px 0;font-size:22px;font-weight:800;line-height:1.2;outline:none}
 .bigverdict.vert{background:#dcefe0;color:#1f5a33}.bigverdict.jaune{background:#f7ecc6;color:#6b5309}.bigverdict.orange{background:#fbe0c8;color:#8a4613}.bigverdict.rouge{background:#f6d6d0;color:#8e2e22}.bigverdict.unknown{background:var(--band);color:var(--ink)}
 .speak{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:22px;background:rgba(255,255,255,.75);color:inherit;font:700 15px Nunito,sans-serif;padding:8px 14px;min-height:44px;cursor:pointer}
+.offline{background:#121a16;color:#fff;border-radius:16px;padding:8px 14px;font-size:14px;text-align:center;margin:0 0 10px}
 .fiche dt{font-size:13px;color:var(--muted);margin-top:12px}.fiche dd{margin:2px 0 0}
 .btn.react{border:2px solid var(--rouge);background:#fff;color:#9c3b2c}
 @media (prefers-reduced-motion:reduce){header,nav{transition:none}}
@@ -209,6 +210,7 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
   <p class="lead">Ajoutez les personnes avec qui vous faites les courses ou partagez le repas. Chaque scan donne alors une réponse pour chacun.</p>
   <ul id="people"></ul>
   <div id="panier"></div>
+  <div id="partage"></div>
   <p id="me-msg" class="muted" aria-live="polite"></p>
   <details><summary>Mon profil</summary>
     <form id="me-form"><input type="text" id="me-name" aria-label="Votre prénom"><div id="me-checks"></div><button class="btn">Enregistrer</button></form>
