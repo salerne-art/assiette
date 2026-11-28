@@ -100,7 +100,12 @@ function histFor(ev, person){
   return {hl, unsure};
 }
 /* Couleur d'un profil : 0 vert, 1 jaune, 2 orange, 3 rouge, null inconnu */
+function allergyText(ev){ return [ev.title, ev.text || '', (ev.foods || []).map(f => f.n).join(' ')].join(' '); }
 function profileColor(ev, p, person){
+  if (PROFILES[p].kind === 'allergie'){
+    if (!window.EXT || !person || !(person.allergies || []).length || ev.empty) return null;
+    return EXT.allergyCheck(person.allergies, allergyText(ev)).direct.length ? 3 : 0;
+  }
   if (PROFILES[p].kind === 'hist'){
     const {hl, unsure} = histFor(ev, person);
     let c = p === 'saisonnier' ? [0,0,1,2][hl] : p === 'intolerance' ? hl : [0,2,3,3][hl];
@@ -202,6 +207,47 @@ document.addEventListener('click', e => {
   savePeople(); $('#result').hidden = true; document.body.classList.remove('sheet-open'); renderPeople();
 });
 
+
+/* ---------- Mes allergies : liste à choisir, à écrire ou à dicter ---------- */
+const AL_ = (f, e) => LANG === 'en' ? e : f;
+function askAllergies(p){ if (p && (p.profiles || []).includes('allergies') && !(p.allergies || []).length) allergyEditor(p.id); }
+function allergyEditor(id){
+  const p = people.find(x => x.id === id); if (!p || !window.EXT) return;
+  const list = p.allergies = p.allergies || [];
+  const on = v => list.some(x => x.t === 'id' && x.v === v);
+  const free = list.filter(x => x.t !== 'id').map(x => x.v);
+  const groups = Object.keys(EXT.AG).map(g => `<h3>${esc(EXT.AG[g])}</h3><div class="algchips">` + EXT.AL.filter(a => a.g === g).map(a => `<button class="chip alg${on(a.id) ? ' on' : ''}" data-al="${a.id}" aria-pressed="${on(a.id)}">${esc(a.n)}</button>`).join('') + `</div>`).join('');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  $('#result-body').innerHTML = `<h2>${AL_('Mes allergies','My allergies')}${people.length > 1 ? ' · ' + esc(p.name) : ''}</h2>
+    <p class="lead">${AL_('Les allergies connues, confirmées par un médecin. Touchez celles qui vous concernent, ou écrivez-les. Elles seront cherchées dans les aliments, les plats, les soins, le maquillage et les produits de la maison.','Known allergies, confirmed by a doctor. Tap the ones that apply, or write them. They will be searched for in food, dishes, skincare, make-up and household products.')}</p>
+    ${groups}
+    <h3>${AL_('Une autre allergie ? Écrivez-la','Another allergy? Write it')}</h3>
+    <div style="display:flex;gap:8px;align-items:flex-start"><textarea id="al-free" style="flex:1" placeholder="${AL_('Ex. : fraise, pignon de pin, cannelle (séparées par des virgules)','E.g. strawberry, pine nut, cinnamon (separated by commas)')}">${esc(free.join(', '))}</textarea>${SR ? `<button class="chip" id="al-mic" aria-label="${AL_('Dicter','Dictate')}">🎤</button>` : ''}</div>
+    <div id="al-info"></div>
+    <button class="btn" id="al-save" data-pid="${esc(id)}">${AL_('Enregistrer','Save')}</button>
+    <p class="source">${AL_('Ces informations restent uniquement sur ce téléphone. L’appli aide à repérer, elle ne remplace ni l’étiquette ni l’avis de votre allergologue.','This stays on this phone only. The app helps you spot, it replaces neither the label nor your allergist’s advice.')}</p>`;
+  $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0;
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-al]');
+  if (c){ const now = !c.classList.contains('on'); c.classList.toggle('on', now); c.setAttribute('aria-pressed', now);
+    const a = EXT.alById[c.dataset.al], info = $('#al-info');
+    if (now && info && (a.note || a.cr)) info.innerHTML = `<div class="soft"><b>${esc(a.n)}</b> · ${esc(a.note || '')}${a.cr ? ' ' + AL_('Réactions croisées possibles, signalées en orange : ','Possible cross-reactions, flagged in orange: ') + esc(a.cr.map(x => x.n).join(' ; ')) + '.' : ''}</div>`;
+    return; }
+  if (e.target.closest('#al-mic')){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition, r = new SR(), b = $('#al-mic'), t = $('#al-free');
+    r.lang = LANG === 'en' ? 'en-GB' : 'fr-FR'; b.classList.add('on');
+    r.onresult = ev => { t.value = (t.value.trim() ? t.value.trim() + ', ' : '') + ev.results[0][0].transcript; };
+    r.onend = () => b.classList.remove('on'); try { r.start(); } catch(err){ b.classList.remove('on'); }
+    return; }
+  const b = e.target.closest('[data-allerg], #al-save'); if (!b) return;
+  if (b.dataset.allerg) return allergyEditor(b.dataset.allerg);
+  const p = people.find(x => x.id === b.dataset.pid); if (!p) return;
+  p.allergies = [...document.querySelectorAll('[data-al].on')].map(x => ({t: 'id', v: x.dataset.al}))
+    .concat($('#al-free').value.split(/,|\n| et | and /).map(x => x.trim()).filter(Boolean).map(v => ({t: 'mot', v})));
+  if (!p.profiles.includes('allergies')) p.profiles.push('allergies');
+  savePeople(); $('#result').hidden = true; document.body.classList.remove('sheet-open'); renderPeople(); renderProfileBar(); track('allergies-enregistrees');
+});
 
 /* ---------- Goûts : j'aime, je n'aime pas (pour tout le monde) ---------- */
 const GL = (f, e) => LANG === 'en' ? e : f;
@@ -459,7 +505,7 @@ function openProfile(){
 document.addEventListener('click', e => { if (e.target.closest('#edit-profile')) openProfile(); });
 function compareBlock(ev){
   if (ev.empty) return '';
-  const rows = Object.keys(PROFILES).filter(p => !['info','none','sens','cycle','fer'].includes(PROFILES[p].kind)).map(p => {
+  const rows = Object.keys(PROFILES).filter(p => !['info','none','sens','cycle','fer','allergie'].includes(PROFILES[p].kind)).map(p => {
     const c = profileColor(ev, p, {profiles: [p], ok: [], name: ''});
     return {p, c};
   });
@@ -535,9 +581,12 @@ function renderResult(ev){
   {
     const v = personVerdict(ev, m).worst, c = ev.empty ? null : v;
     const flagged = ev.foods.filter(f => f.l >= 2).map(f => f.n).concat(ev.adds.filter(x => x.c === 'hist').map(x => x.n));
-    const say = [ev.title, VERDICT(c)].concat(flagged.length ? [(LANG === 'en' ? 'Points of attention: ' : 'Points d\'attention : ') + flagged.join(', ')] : []).join('. ');
-    h += verdictHTML(c, VERDICT(c), say);
+    const ad = window.EXT && m.profiles.includes('allergies') ? EXT.allergyCheck(m.allergies, allergyText(ev)).direct : [];
+    const word = ad.length ? (LANG === 'en' ? 'Warning: contains one of your allergies' : 'Attention : contient une de vos allergies') : VERDICT(c);
+    const say = [ev.title, word].concat(ad.length ? [(LANG === 'en' ? 'Allergy: ' : 'Allergie : ') + ad.join(', ')] : []).concat(flagged.length ? [(LANG === 'en' ? 'Points of attention: ' : 'Points d\'attention : ') + flagged.join(', ')] : []).join('. ');
+    h += verdictHTML(ad.length ? 3 : c, word, say);
   }
+  if (window.EXT && !ev.empty) h += EXT.allergyBox(allergyText(ev));
   if (ev.empty) h += `<div class="soft">${T("Nous n'avons pas trouvé assez d'informations pour vous répondre. Vous pouvez photographier la liste d'ingrédients, ou la taper.")}</div>`;
   if (histProfiles.length){
     const c = Math.max(...histProfiles.map(p => profileColor(ev, p, m)));
@@ -1260,6 +1309,7 @@ function renderHub(){
   <button class="hubtile" data-hub="voix" style="width:100%;min-height:72px;flex-direction:row;align-items:center;gap:14px;margin:6px 0 4px;${store.get('opt_voice', false) ? 'border-color:var(--deep);background:var(--band)' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span><b>${HL('Lecture vocale des résultats','Results read aloud')} : ${store.get('opt_voice', false) ? HL('activée','on') : HL('désactivée','off')}</b><small>${HL('Pour les personnes malvoyantes : chaque résultat est lu à voix haute dès qu’il s’affiche.','For visually impaired people: each result is read aloud as soon as it appears.')}</small></span></button>
   <h3>${HL('Moi','Me')}</h3><div class="hubgrid">
     ${tile('profil', HL('Mon profil','My profile'), esc(m.profiles.map(p => PROFILES[p].n).join(', ') || HL('Sans contrainte','No restrictions')))}
+    ${tile('allergies', HL('Mes allergies','My allergies'), esc((m.allergies || []).length && window.EXT ? m.allergies.map(EXT.alLabel).join(', ') : HL('Arachide, lait, nickel, poussière…','Peanut, milk, nickel, dust…')))}
     ${tile('cycle', HL('Mon cycle','My cycle'), HL('Phase du cycle et observations','Cycle phase and observations'))}
     ${tile('sens', HL('Ma liste de sensibilités','My sensitivities'), HL('Ce à quoi je réagis','What I react to'))}
     ${tile('reagi', HL('J’ai réagi','I reacted'), HL('Ingrédients en commun','Shared ingredients'))}
@@ -1292,6 +1342,7 @@ document.addEventListener('click', e => {
   const k = b.dataset.hub, m = me(); track('menu-' + k);
   if (k === 'voix'){ store.set('opt_voice', !store.get('opt_voice', false)); renderHub(); const on = store.get('opt_voice', false); try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(on ? HL('Lecture vocale activée.','Read aloud on.') : HL('Lecture vocale désactivée.','Read aloud off.')); u.lang = LANG === 'en' ? 'en-GB' : 'fr-FR'; speechSynthesis.speak(u); } catch(err){} return; }
   if (k === 'profil') return openProfile();
+  if (k === 'allergies'){ if (!m.profiles.includes('allergies')){ m.profiles.push('allergies'); savePeople(); renderPeople(); renderProfileBar(); } return allergyEditor(m.id); }
   if (k === 'cycle'){ if (!m.profiles.includes('cycle')){ m.profiles.push('cycle'); savePeople(); renderPeople(); renderProfileBar(); } return cycleEditor(m.id); }
   if (k === 'table') return goTo('table');
   if (k === 'panier') return goTo('table', '#panier');
@@ -1312,7 +1363,7 @@ function profileChecks(name, sel){
 }
 function renderPeople(){
   setTimeout(renderBasket); setTimeout(renderShare); setTimeout(renderTrip);
-  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasCycle(p) ? `<button class="link" data-cycle="${esc(p.id)}">${CL('Cycle','Cycle')}</button>` : ''}${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`).join('');
+  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${(p.profiles || []).includes('allergies') ? `<button class="link" data-allerg="${esc(p.id)}">${AL_('Allergies','Allergies')}</button>` : ''}<button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasCycle(p) ? `<button class="link" data-cycle="${esc(p.id)}">${CL('Cycle','Cycle')}</button>` : ''}${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`).join('');
 }
 $('#people').addEventListener('click', e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
@@ -1322,14 +1373,14 @@ $('#person-form').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('#person-name').value.trim(); if (!name) return;
   const profiles = [...document.querySelectorAll('[name=newp]:checked')].map(x => x.value).filter(x => x !== 'libre');
-  people.push({id: 'p' + Date.now(), name, profiles}); savePeople();
+  const np = {id: 'p' + Date.now(), name, profiles}; people.push(np); savePeople(); setTimeout(() => askAllergies(np), 50);
   e.target.reset(); renderPeople(); $('#me-msg').textContent = T('{n} rejoint la tablée.', {n: name});
 });
 $('#me-form').addEventListener('submit', e => {
   e.preventDefault();
   me().name = $('#me-name').value.trim() || T('Moi');
   me().profiles = [...document.querySelectorAll('[name=mep]:checked')].map(x => x.value).filter(x => x !== 'libre');
-  savePeople(); renderPeople(); renderSearch(); renderDay(); renderProfileBar(); $('#me-msg').textContent = T('Votre profil est enregistré.');
+  savePeople(); renderPeople(); renderSearch(); renderDay(); renderProfileBar(); $('#me-msg').textContent = T('Votre profil est enregistré.'); askAllergies(me());
 });
 
 /* ---------- Onglets ---------- */
@@ -1358,11 +1409,11 @@ if (!people){
   $('#welcome-form').addEventListener('submit', e => {
     e.preventDefault();
     const profiles = [...document.querySelectorAll('[name=wp]:checked')].map(x => x.value).filter(x => x !== 'libre');
-    people = [{id: 'moi', name: $('#w-name').value.trim() || T('Moi'), profiles}]; savePeople(); start();
+    people = [{id: 'moi', name: $('#w-name').value.trim() || T('Moi'), profiles}]; savePeople(); start(); askAllergies(me());
   });
 } else start();
 
-window.APP = {renderHistory};
+window.APP = {renderHistory, people: () => people || []};
 offlineBadge();
 
 /* Hors ligne : seulement sur un vrai site (GitHub Pages…) */

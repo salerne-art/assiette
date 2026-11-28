@@ -203,6 +203,7 @@ const ADD_EN = {
   "Azote": ["Nitrogen","","Packaging gas."]
 };
 const PROF_EN = {
+  allergies: ["My allergies","One or more known allergies (peanut, milk, nickel, dust…). Spotted in food, dishes, skincare, make-up and household products."],
   saisonnier: ["Seasonal allergy","During pollen peaks, lighten the histamine load of meals."],
   intolerance: ["Histamine intolerance","Intermediate thresholds, based on the SIGHI list."],
   mastocytose: ["Mastocytosis, MCAS","The most cautious: additives and ultra-processing count too."],

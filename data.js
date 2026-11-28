@@ -170,6 +170,7 @@ window.PROCESS_WORDS = ["arome","aromes","sirop de glucose","dextrose","maltodex
 
 /* Profils. kind : "hist" (jauge histamine) ou "nut" (nutrition) */
 window.PROFILES = {
+  allergies: {n:"Mes allergies", kind:"allergie", d:"Une ou plusieurs allergies connues (arachide, lait, nickel, poussière…). Repérées dans les aliments, les plats, les soins, le maquillage et les produits de la maison."},
   saisonnier: {n:"Allergie saisonnière", kind:"hist", d:"Pendant les pics de pollen, alléger la charge d'histamine du repas."},
   intolerance: {n:"Intolérance à l'histamine", kind:"hist", d:"Seuils intermédiaires, d'après la liste SIGHI."},
   mastocytose: {n:"Mastocytose, SAMA", kind:"hist", d:"Le plus prudent : additifs et ultra-transformation comptent aussi."},

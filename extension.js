@@ -111,6 +111,68 @@ function parse(txt){
     .filter(p => p && p.length < 120 && !/\b(euh|h)\d{3}\b/i.test(p) && !/peut (provoquer|produire|lib[ée]rer)|may (cause|produce)/i.test(p));
 }
 
+/* ---------- Mes allergies : catalogue (allergies connues, confirmées médicalement) ----------
+   ref : entrée du dictionnaire D (mêmes synonymes FR, EN, INCI)
+   k   : mots propres à cette allergie
+   env : allergie de l'environnement, qui n'est pas un ingrédient
+   cr  : réactions croisées POSSIBLES, décrites dans la littérature médicale (signalées en orange, jamais en rouge) */
+const AG = {
+  food: L('Aliments : les 14 allergènes officiels','Food: the 14 official allergens'),
+  food2: L('Autres aliments','Other foods'),
+  skin: L('Peau, maquillage, maison','Skin, make-up, home'),
+  env: L("Environnement (ce ne sont pas des ingrédients)","Environment (these are not ingredients)")
+};
+const AL = [
+  ...['lait','oeuf','arachide','coque','gluten','soja','sesame','poisson','crustaces','mollusques','celeri','moutarde','lupin','sulfites'].map(id => ({id, g:'food', ref:id})),
+  {id:'kiwi', g:'food2', n:L('Kiwi','Kiwi'), k:['kiwi','kiwis','actinidia','actinidia chinensis','actinidia deliciosa']},
+  {id:'peche', g:'food2', n:L('Pêche et fruits à noyau','Peach and stone fruit'), k:['peche','peches','nectarine','brugnon','abricot','cerise','cerises','prune','prunes','peach','apricot','cherry','plum','prunus persica','prunus armeniaca']},
+  {id:'pomme', g:'food2', n:L('Pomme','Apple'), k:['pomme','pommes','apple','pyrus malus']},
+  {id:'banane', g:'food2', n:L('Banane','Banana'), k:['banane','bananes','banana','musa sapientum']},
+  {id:'avocat', g:'food2', n:L('Avocat','Avocado'), k:['avocat','avocats','avocado','persea gratissima']},
+  {id:'legum', g:'food2', n:L('Pois, lentilles, pois chiches','Peas, lentils, chickpeas'), k:['pois','petits pois','pois chiche','pois chiches','lentille','lentilles','proteine de pois','houmous','falafel','pea','peas','pea protein','lentil','lentils','chickpea','chickpeas','hummus']},
+  {id:'sarrasin', g:'food2', n:L('Sarrasin','Buckwheat'), k:['sarrasin','ble noir','galette de ble noir','buckwheat','fagopyrum esculentum']},
+  {id:'mais', g:'food2', n:L('Maïs','Corn'), k:['mais','farine de mais','amidon de mais','polenta','corn','maize','cornstarch','zea mays']},
+  {id:'carmin', g:'skin', n:L('Carmin, cochenille (E120)','Carmine, cochineal (E120)'), k:['carmin','cochenille','acide carminique','e120','e 120','ci 75470','carmine','cochineal','carminic acid'], note:L("Colorant rouge d'origine animale : rouges à lèvres, fards, mais aussi bonbons, yaourts et charcuterie.","A red colour of animal origin: lipsticks, blushes, but also sweets, yoghurts and cured meats.")},
+  {id:'parfum', g:'skin', ref:'parfum'},
+  {id:'perou', g:'skin', n:L('Baume du Pérou','Balsam of Peru'), k:['baume du perou','myroxylon pereirae','balsam peru','balsam of peru','myroxylon balsamum'], note:L("Résine parfumée, allergène de contact fréquent ; il partage des molécules avec la cannelle, le clou de girofle et la vanille.","A scented resin and a common contact allergen; it shares molecules with cinnamon, clove and vanilla.")},
+  {id:'nickel', g:'skin', n:L('Nickel','Nickel'), k:['nickel','nickel sulfate','sulfate de nickel'], note:L("Rarement écrit dans une composition : il vient surtout du contact (bijoux, boucles, boutons, ustensiles). Les fards peuvent en contenir des traces non déclarées.","Rarely written in an ingredient list: it mostly comes from contact (jewellery, buckles, buttons, utensils). Make-up can contain undeclared traces.")},
+  {id:'latex', g:'skin', ref:'latex', cr:[{n:L('banane, avocat, kiwi, châtaigne (syndrome latex-fruits)','banana, avocado, kiwi, chestnut (latex-fruit syndrome)'), k:['banane','banana','avocat','avocado','kiwi','chataigne','chataignes','marron','chestnut']}]},
+  {id:'isothiaz', g:'skin', ref:'isothiaz'}, {id:'formol', g:'skin', ref:'formol'}, {id:'ppd', g:'skin', ref:'ppd'},
+  {id:'colophane', g:'skin', ref:'colophane'}, {id:'lanoline', g:'skin', ref:'lanoline'}, {id:'propolis', g:'skin', ref:'propolis'}, {id:'acrylates', g:'skin', ref:'acrylates'},
+  {id:'acariens', g:'env', env:1, n:L('Acariens, poussière','Dust mites, dust'), note:L("Les acariens ne figurent dans aucune composition.","Dust mites are never in an ingredient list."), cr:[{n:L('crustacés, mollusques, escargots (protéine commune, la tropomyosine)','crustaceans, molluscs, snails (a shared protein, tropomyosin)'), k:[...byId.crustaces.fr, ...byId.crustaces.en, ...byId.mollusques.fr, ...byId.mollusques.en, 'escargot','escargots','snail']}]},
+  {id:'bouleau', g:'env', env:1, n:L('Pollen de bouleau','Birch pollen'), note:L("Le pollen n'est pas un ingrédient, mais certains fruits crus peuvent gratter la bouche chez les personnes allergiques au bouleau.","Pollen is not an ingredient, but some raw fruit can make the mouth itch in people allergic to birch."), cr:[{n:L('pomme, poire, pêche, cerise, abricot, prune, noisette, amande, carotte, céleri, kiwi ; extrait de bouleau en cosmétique','apple, pear, peach, cherry, apricot, plum, hazelnut, almond, carrot, celery, kiwi; birch extract in cosmetics'), k:['pomme','apple','poire','pear','peche','peach','cerise','cherry','abricot','apricot','prune','plum','noisette','hazelnut','amande','almond','carotte','carrot','celeri','celery','kiwi','bouleau','betula alba','betula pendula','birch']}]},
+  {id:'graminees', g:'env', env:1, n:L('Pollen de graminées','Grass pollen'), note:L("Le pollen n'est pas un ingrédient.","Pollen is not an ingredient."), cr:[{n:L('tomate, melon, pastèque, kiwi','tomato, melon, watermelon, kiwi'), k:['tomate','tomates','tomato','melon','pasteque','watermelon','kiwi']}]},
+  {id:'armoise', g:'env', env:1, n:L('Armoise, ambroisie','Mugwort, ragweed'), note:L("Le pollen n'est pas un ingrédient, mais la même famille de plantes (astéracées) se retrouve en cuisine et en cosmétique.","Pollen is not an ingredient, but the same plant family (Asteraceae) turns up in food and cosmetics."), cr:[{n:L('céleri, carotte, fenouil, persil, coriandre, melon, banane ; camomille, arnica, calendula en cosmétique','celery, carrot, fennel, parsley, coriander, melon, banana; chamomile, arnica, calendula in cosmetics'), k:['celeri','celery','carotte','carrot','fenouil','fennel','persil','parsley','coriandre','coriander','melon','banane','banana','camomille','chamomilla recutita','matricaria','anthemis nobilis','arnica','arnica montana','calendula','calendula officinalis','artemisia']}]},
+  {id:'chat', g:'env', env:1, n:L('Poils de chat','Cat dander'), note:L("Les poils d'animaux ne sont pas des ingrédients. Une réaction croisée rare avec la viande de porc est décrite.","Animal dander is not an ingredient. A rare cross-reaction with pork is described."), cr:[{n:L('porc (rare)','pork (rare)'), k:['porc','jambon','lardons','pork','ham','bacon']}]},
+  {id:'chien', g:'env', env:1, n:L('Poils de chien','Dog dander'), note:L("Les poils d'animaux ne sont pas des ingrédients.","Animal dander is not an ingredient.")},
+  {id:'venin', g:'env', n:L("Venin d'abeille, de guêpe","Bee or wasp venom"), k:['venin d abeille','bee venom','apitoxine','apitoxin'], note:L("Certains masques et sérums contiennent du venin d'abeille : il est repéré ici.","Some masks and serums contain bee venom: it is spotted here.")},
+  {id:'moisissures', g:'env', env:1, n:L('Moisissures','Moulds'), note:L("Les moisissures ne sont pas des ingrédients.","Moulds are not ingredients.")}
+];
+AL.forEach(a => { const r = a.ref && byId[a.ref]; if (r){ a.n = a.n || r.n; a.keys = r.keys; a.ex = r.ex; } else { a.keys = (a.k || []).map(norm); a.ex = []; } (a.cr || []).forEach(c => { c.keys = c.k.map(norm); }); });
+const alById = Object.fromEntries(AL.map(a => [a.id, a]));
+const alLabel = x => x.t === 'id' ? (alById[x.v] ? alById[x.v].n : x.v) : x.v;
+/* Renvoie, pour une liste d'allergies et un texte : {direct:[noms], cross:[{a, n, mots}]} */
+function allergyCheck(list, text){
+  const t = norm(text), direct = [], cross = [];
+  (list || []).forEach(x => {
+    if (x.t !== 'id'){ const w = norm(x.v); if (w.trim() && (t.includes(w) || t.includes(norm(x.v + 's')))) direct.push(x.v); return; }
+    const a = alById[x.v]; if (!a) return;
+    if (!a.env && a.keys.length && hit(a, t)) direct.push(a.n);
+    (a.cr || []).forEach(c => { const m = c.k.filter((k, i) => t.includes(c.keys[i])); if (m.length) cross.push({a: a.n, n: c.n, m: [...new Set(m)]}); });
+  });
+  return {direct: [...new Set(direct)], cross};
+}
+/* Personnes de la tablée qui ont des allergies notées */
+const allergyPeople = () => (window.APP && APP.people ? APP.people() : []).filter(p => (p.profiles || []).includes('allergies') && (p.allergies || []).length);
+function allergyBox(text){
+  const rows = allergyPeople().map(p => ({p, r: allergyCheck(p.allergies, text)})).filter(x => x.r.direct.length || x.r.cross.length);
+  if (!rows.length) return allergyPeople().length ? `<div class="soft algok">${L('Mes allergies : rien trouvé dans la composition disponible.','My allergies: nothing found in the available ingredients.')}<small>${L('Pour une allergie sévère, l’étiquette du produit en main reste la référence : la base peut être incomplète ou ancienne.','For a severe allergy, the label on the product in your hand remains the reference: the database may be incomplete or out of date.')}</small></div>` : '';
+  const many = allergyPeople().length > 1;
+  return rows.map(({p, r}) => (r.direct.length ? `<div class="algbox" role="alert"><b>${L('Allergie','Allergy')}${many ? ' · ' + esc(p.name) : ''}</b>${L('Contient : ','Contains: ')}${esc(r.direct.join(', '))}<small>${L('Y compris si c’est écrit « peut contenir des traces de… ».','Including when it says “may contain traces of…”.')}</small></div>` : '') +
+    r.cross.map(c => `<div class="algcross"><b>${L('Réaction croisée possible','Possible cross-reaction')}${many ? ' · ' + esc(p.name) : ''}</b>${esc(c.a)} → ${esc(c.m.join(', '))}<small>${L('Pas toujours : beaucoup de personnes allergiques tolèrent ces aliments. À voir avec votre allergologue.','Not always: many allergic people tolerate these foods. Check with your allergist.')}</small></div>`).join('')).join('');
+}
+const allergyDirect = text => allergyPeople().flatMap(p => allergyCheck(p.allergies, text).direct);
+
 /* ---------- Jauges (même dessin que l'Assiette) ---------- */
 const COLORS = ['vert','jaune','orange','rouge'];
 function gauge(label, c, word, hint){
@@ -142,11 +204,12 @@ function analyse({title, subtitle = '', img = '', text, code = '', u = univers})
   const words = [L('Aucun repère officiel trouvé','No official flag found'), L('À connaître','Worth knowing'), L('Vigilance','Take care'), L('Nombreux repères','Many flags')];
   let h = `<div class="rhead">${img ? `<img src="${esc(img)}" alt="">` : ''}<div><h2>${esc(title)}</h2>${subtitle ? `<p class="muted">${esc(subtitle)}</p>` : ''}</div></div>`;
   if (text.trim() && window.verdictHTML){
-    const mh = mineHit(norm(text));
-    const vc = mh.length ? 3 : c;
-    const sentence = mh.length ? L('Contient un élément de votre liste','Contains something from your list') : [L('Rien à signaler','Nothing to flag'), L('Quelques repères à connaître','A few flags worth knowing'), L('Vigilance','Take care'), L('Nombreux repères : prudence','Many flags: be careful')][c];
-    const say = [title, sentence].concat(mh.length ? [L('Votre liste : ','Your list: ') + mh.map(mineLabel).join(', ')] : []).concat(off.length ? [L('Repères : ','Flags: ') + off.map(e => e.n).join(', ')] : []).concat(hz.map(x => L(x.e, x.en))).join('. ');
+    const mh = mineHit(norm(text)), ad = allergyDirect(title + ' ' + text);
+    const vc = mh.length || ad.length ? 3 : c;
+    const sentence = ad.length ? L('Attention : contient une allergie notée','Warning: contains a listed allergy') : mh.length ? L('Contient un élément de votre liste','Contains something from your list') : [L('Rien à signaler','Nothing to flag'), L('Quelques repères à connaître','A few flags worth knowing'), L('Vigilance','Take care'), L('Nombreux repères : prudence','Many flags: be careful')][c];
+    const say = [title, sentence].concat(ad.length ? [L('Allergie : ','Allergy: ') + ad.join(', ')] : []).concat(mh.length ? [L('Votre liste : ','Your list: ') + mh.map(mineLabel).join(', ')] : []).concat(off.length ? [L('Repères : ','Flags: ') + off.map(e => e.n).join(', ')] : []).concat(hz.map(x => L(x.e, x.en))).join('. ');
     h += window.verdictHTML(vc, sentence, say);
+    h += allergyBox(title + ' ' + text);
   }
   if (!text.trim()) h += `<div class="soft">${L("La composition de ce produit n'est pas dans la base. Photographiez la liste d'ingrédients au dos : l'analyse se fait sur le téléphone.","This product's ingredients are not in the database. Photograph the ingredient list on the back: the analysis runs on the phone.")}</div><button class="btn" data-photo="1">${L("Photographier les ingrédients","Photograph the ingredients")}</button>`;
   else {
@@ -374,6 +437,6 @@ function dayIngredient(){
   const d = new Date(), seed = d.getFullYear() * 1000 + Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
   return D[seed % D.length];
 }
-window.EXT = {get u(){ return univers; }, lookup, analyseText, foodBlock, mineLabels: () => mine.map(mineLabel), renderListe, renderReagi, renderLexique, fiche, dayIngredient};
+window.EXT = {get u(){ return univers; }, AL, AG, alById, alLabel, allergyCheck, allergyBox, allergyDirect, lookup, analyseText, foodBlock, mineLabels: () => mine.map(mineLabel), renderListe, renderReagi, renderLexique, fiche, dayIngredient};
 setU(univers);
 })();
