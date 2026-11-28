@@ -304,7 +304,7 @@ function cycleTips(k, hist){
 function cycleCard(){
   const m = me(); if (!hasCycle(m)) return '';
   const ph = cyclePhase(m);
-  if (!ph) return `<div class="soft"><b>${CL('Cycle','Cycle')}</b> · ${CL('Indiquez la date de vos dernières règles dans la Tablée (bouton « Cycle ») pour des repères selon la phase.','Enter the date of your last period in the Table tab (“Cycle” button) for phase-based guides.')}</div>`;
+  if (!ph) return `<div class="soft"><b>${CL('Cycle','Cycle')}</b> · ${CL('Indiquez la date de vos dernières règles dans Menu, puis « Mon cycle », pour des repères selon la phase.','Enter the date of your last period in Menu, then “My cycle”, for phase-based guides.')}</div>`;
   const hist = m.profiles.some(p => PROFILES[p].kind === 'hist');
   const obs = ((m.cycle || {}).obs || {})[ph.k];
   return `<div class="soft"><b>${CL('Phase estimée : ','Estimated phase: ')}${esc(PHASES[ph.k][0])}${ph.day ? ' · ' + CL('jour ','day ') + ph.day : ''}</b>${cycleTips(ph.k, hist).map(x => `<p style="margin:6px 0 0">${esc(x)}</p>`).join('')}${obs ? `<p style="margin:6px 0 0"><b>${CL('Mon observation : ','My observation: ')}</b>${esc(obs)}</p>` : ''}</div>`;
@@ -442,9 +442,9 @@ document.addEventListener('click', e => {
 const PL = (f, e) => LANG === 'en' ? e : f;
 function renderOptions(){
   const box = $('#options'); if (!box) return;
-  box.innerHTML = `<label class="check"><input type="checkbox" id="opt-compare" ${store.get('opt_compare', false) ? 'checked' : ''}><span>${PL('Afficher « Comparer selon les profils » sous chaque résultat','Show “Compare across profiles” under each result')}<small>${PL('Caché par défaut, pour un affichage plus léger.','Hidden by default, for a lighter display.')}</small></span></label>`;
+  box.innerHTML = `<label class="check"><input type="checkbox" id="opt-compare" ${store.get('opt_compare', false) ? 'checked' : ''}><span>${PL('Afficher « Comparer selon les profils » sous chaque résultat','Show “Compare across profiles” under each result')}<small>${PL('Caché par défaut, pour un affichage plus léger.','Hidden by default, for a lighter display.')}</small></span></label><label class="check"><input type="checkbox" id="opt-voice" ${store.get('opt_voice', false) ? 'checked' : ''}><span>${PL('Lire automatiquement chaque résultat à voix haute','Automatically read each result aloud')}<small>${PL('Pour les personnes malvoyantes.','For visually impaired people.')}</small></span></label>`;
 }
-document.addEventListener('change', e => { if (e.target.id === 'opt-compare') store.set('opt_compare', e.target.checked); });
+document.addEventListener('change', e => { if (e.target.id === 'opt-compare') store.set('opt_compare', e.target.checked); if (e.target.id === 'opt-voice') store.set('opt_voice', e.target.checked); });
 function renderProfileBar(){
   const el = $('#profilebar'); if (!el) return;
   const m = me(), names = m.profiles.map(p => PROFILES[p].n);
@@ -513,6 +513,15 @@ function speakNow(){
   } catch(e){}
 }
 document.addEventListener('click', e => { if (e.target.closest('#speak')) speakNow(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#result').hidden){ $('#result').hidden = true; document.body.classList.remove('sheet-open'); try { speechSynthesis.cancel(); } catch(err){} } });
+function autoSpeak(){
+  try {
+    if (!store.get('opt_voice', false) || !window._speak || !window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    setTimeout(() => { const u = new SpeechSynthesisUtterance(window._speak); u.lang = LANG === 'en' ? 'en-GB' : 'fr-FR'; u.rate = 0.95; speechSynthesis.speak(u); }, 250);
+  } catch(e){}
+}
+window.autoSpeak = autoSpeak;
 const VERDICT = c => LANG === 'en'
   ? [ 'Suits you', 'In moderation', 'With caution', 'Better avoided today'][c] ?? 'Not enough information'
   : [ 'Ça vous convient', 'Avec modération', 'Avec prudence', "Plutôt à éviter aujourd'hui"][c] ?? "Pas assez d'informations";
@@ -585,6 +594,7 @@ function renderResult(ev){
   $('#result').hidden = false;
   document.body.classList.add('sheet-open');
   try { $('#bigverdict').focus(); } catch(e){}
+  autoSpeak();
 }
 function feedbackLink(ev){
   if (!window.CONTACT_EMAIL) return '';
@@ -738,7 +748,12 @@ function cacheProduct(code, p){
   store.set(PCACHE, all);
 }
 const cachedProduct = code => (store.get(PCACHE, {}))[code] || null;
+function scanCue(){
+  try { if (navigator.vibrate) navigator.vibrate(90); } catch(e){}
+  try { if (store.get('opt_voice', false) && window.speechSynthesis){ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(LANG === 'en' ? 'Barcode found, searching.' : 'Code-barres trouvé, recherche en cours.'); u.lang = LANG === 'en' ? 'en-GB' : 'fr-FR'; speechSynthesis.speak(u); } } catch(e){}
+}
 async function lookup(code){
+  scanCue();
   if (window.EXT && EXT.u !== 'a') return EXT.lookup(code);
   status(T('Recherche du produit…'));
   let p = null, offline = false;
@@ -1164,7 +1179,7 @@ async function showShops(stores){
   const trip = store.get('voyage', null);
   if (navigator.onLine !== false){ try { shops = await fetchShops(me.lat, me.lon, 2500); from = 'live'; } catch(e){} }
   if (!shops && trip && km(me.lat, me.lon, trip.lat, trip.lon) < 30){ shops = trip.shops; from = 'trip'; }
-  if (!shops){ body.innerHTML = `<h2>${ML('Où le trouver ?','Where to find it?')}</h2><div class="soft">${ML('Pas de connexion, et aucun voyage préparé pour cette zone. Avant de partir, utilisez « Préparer un voyage » dans l’onglet Tablée.','No connection, and no trip prepared for this area. Before leaving, use “Prepare a trip” in the Table tab.')}</div>`; return; }
+  if (!shops){ body.innerHTML = `<h2>${ML('Où le trouver ?','Where to find it?')}</h2><div class="soft">${ML('Pas de connexion, et aucun voyage préparé pour cette zone. Avant de partir, utilisez Menu, puis « Préparer un voyage ».','No connection, and no trip prepared for this area. Before leaving, use Menu, then “Prepare a trip”.')}</div>`; return; }
   const brands = String(stores || '').split(',').map(s => norm(s).trim()).filter(Boolean);
   const list = shops.map(s => ({...s, d: km(me.lat, me.lon, s.la, s.lo), good: brands.some(b => b && (norm(s.n).includes(' ' + b) || norm(s.b).includes(' ' + b)))}))
     .filter(s => s.d < 5).sort((x, y) => (y.good - x.good) || ((PRIO[x.type] ?? 5) - (PRIO[y.type] ?? 5)) * 0.4 + (x.d - y.d)).slice(0, 12);
@@ -1215,6 +1230,77 @@ document.addEventListener('click', async e => {
   } catch(err){ msg.textContent = ML('Pas de connexion pour l’instant : préparez le voyage avec le Wi-Fi.','No connection right now: prepare the trip on Wi-Fi.'); b.disabled = false; }
 });
 
+
+/* ---------- Menu : toutes les fonctions, au même endroit ---------- */
+const HL = (f, e) => LANG === 'en' ? e : f;
+const HICON = {
+  profil: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  cycle: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16"/>',
+  table: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5"/>',
+  panier: '<path d="M4 8h16l-2 11H6z"/><path d="M9 8l3-5 3 5"/>',
+  partage: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11 15.8 7M8.2 13l7.6 4"/>',
+  carte: '<path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
+  voyage: '<path d="M3 13l18-7-7 18-2.5-8.5z"/>',
+  journee: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  sens: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  reagi: '<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16h.01"/>',
+  lexique: '<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'
+};
+const tile = (k, t, s) => `<button class="hubtile" data-hub="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${HICON[k]}</svg><b>${t}</b><small>${s}</small></button>`;
+function renderHub(){
+  const box = $('#v-hub'); if (!box) return;
+  const m = me(), ing = window.EXT && EXT.dayIngredient ? EXT.dayIngredient() : null;
+  box.innerHTML = `<h2>${HL('Menu','Menu')}</h2><p class="lead">${HL('Toutes les fonctions de l’appli, au même endroit.','All the app’s features, in one place.')}</p>
+  <button class="hubtile" data-hub="voix" style="width:100%;min-height:72px;flex-direction:row;align-items:center;gap:14px;margin:6px 0 4px;${store.get('opt_voice', false) ? 'border-color:var(--deep);background:var(--band)' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span><b>${HL('Lecture vocale des résultats','Results read aloud')} : ${store.get('opt_voice', false) ? HL('activée','on') : HL('désactivée','off')}</b><small>${HL('Pour les personnes malvoyantes : chaque résultat est lu à voix haute dès qu’il s’affiche.','For visually impaired people: each result is read aloud as soon as it appears.')}</small></span></button>
+  <h3>${HL('Moi','Me')}</h3><div class="hubgrid">
+    ${tile('profil', HL('Mon profil','My profile'), esc(m.profiles.map(p => PROFILES[p].n).join(', ') || HL('Sans contrainte','No restrictions')))}
+    ${tile('cycle', HL('Mon cycle','My cycle'), HL('Phase du cycle et observations','Cycle phase and observations'))}
+    ${tile('sens', HL('Ma liste de sensibilités','My sensitivities'), HL('Ce à quoi je réagis','What I react to'))}
+    ${tile('reagi', HL('J’ai réagi','I reacted'), HL('Ingrédients en commun','Shared ingredients'))}
+    ${tile('journee', HL('Ma journée','My day'), HL('Bilan doux et repas suivant','Gentle summary and next meal'))}
+  </div>
+  <h3>${HL('À plusieurs','Together')}</h3><div class="hubgrid">
+    ${tile('table', HL('Ma tablée','My table'), HL('Le foyer et les invités','Household and guests'))}
+    ${tile('panier', HL('Mon panier','My basket'), HL('Les courses de la tablée','The table’s shopping'))}
+    ${tile('partage', HL('Mes produits de confiance','My trusted products'), HL('Ma liste à partager','My list to share'))}
+  </div>
+  <h3>${HL('Autour de moi','Around me')}</h3><div class="hubgrid">
+    ${tile('carte', HL('Magasins autour de moi','Shops around me'), HL('Carte et itinéraire','Map and directions'))}
+    ${tile('voyage', HL('Préparer un voyage','Prepare a trip'), HL('Magasins gardés hors ligne','Shops kept offline'))}
+  </div>
+  <h3>${HL('Apprendre','Learn')}</h3>
+  ${ing ? `<div class="soft" style="margin:10px 0"><p style="margin:0;font-size:14px;color:var(--muted)">${HL('Ingrédient du jour','Ingredient of the day')}</p><h3 style="margin:2px 0 6px">${esc(ing.n)}</h3><p style="margin:0">${esc(ing.d)}</p><button class="link" data-hub="ingjour" style="padding:0;margin-top:6px">${HL('Voir la fiche','See the card')}</button></div>` : ''}
+  <div class="hubgrid">
+    ${tile('lexique', HL('Lexique','Glossary'), HL('Tous les ingrédients expliqués','Every ingredient explained'))}
+    ${tile('info', HL('Infos et charte','Info and charter'), HL('Sources, confidentialité','Sources, privacy'))}
+  </div>`;
+}
+function goTo(tab, sel){
+  $('#result').hidden = true; document.body.classList.remove('sheet-open');
+  show(tab);
+  if (sel){ const el = $(sel); if (el){ if (el.tagName === 'DETAILS') el.open = true; setTimeout(() => el.scrollIntoView({behavior: 'smooth', block: 'start'}), 60); } }
+  else window.scrollTo({top: 0});
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-hub]'); if (!b) return;
+  const k = b.dataset.hub, m = me();
+  if (k === 'voix'){ store.set('opt_voice', !store.get('opt_voice', false)); renderHub(); const on = store.get('opt_voice', false); try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(on ? HL('Lecture vocale activée.','Read aloud on.') : HL('Lecture vocale désactivée.','Read aloud off.')); u.lang = LANG === 'en' ? 'en-GB' : 'fr-FR'; speechSynthesis.speak(u); } catch(err){} return; }
+  if (k === 'profil') return openProfile();
+  if (k === 'cycle'){ if (!m.profiles.includes('cycle')){ m.profiles.push('cycle'); savePeople(); renderPeople(); renderProfileBar(); } return cycleEditor(m.id); }
+  if (k === 'table') return goTo('table');
+  if (k === 'panier') return goTo('table', '#panier');
+  if (k === 'partage') return goTo('table', '#partage');
+  if (k === 'voyage') return goTo('table', '#voyage');
+  if (k === 'carte') return showShops('');
+  if (k === 'journee') return goTo('scan', '#day');
+  if (k === 'info') return goTo('info');
+  if (k === 'sens'){ goTo('liste'); if (window.EXT) EXT.renderListe(); return; }
+  if (k === 'reagi'){ goTo('reagi'); if (window.EXT) EXT.renderReagi(); return; }
+  if (k === 'lexique'){ goTo('lexique'); if (window.EXT) EXT.renderLexique(); return; }
+  if (k === 'ingjour' && window.EXT){ EXT.fiche(EXT.dayIngredient().id); }
+});
+
 /* ---------- Tablée ---------- */
 function profileChecks(name, sel){
   return Object.entries(PROFILES).map(([k, p]) => `<label class="check"><input type="checkbox" name="${name}" value="${k}" ${sel.includes(k) ? 'checked' : ''}><span><b>${esc(p.n)}</b><small>${esc(p.d)}</small></span></label>`).join('');
@@ -1243,6 +1329,7 @@ $('#me-form').addEventListener('submit', e => {
 
 /* ---------- Onglets ---------- */
 function show(tab){
+  if (tab === 'hub') renderHub();
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + tab);
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
   if (tab !== 'scan') stopScan();

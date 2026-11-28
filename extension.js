@@ -127,7 +127,7 @@ function sensGauge(t){
 
 /* ---------- Analyse d'une composition (Corps, Maison) ---------- */
 let last = null;
-function openSheet(h){ $('#result-body').innerHTML = h; $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0; try { const v = $('#bigverdict'); if (v) v.focus(); } catch(e){} }
+function openSheet(h){ $('#result-body').innerHTML = h; $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0; try { const v = $('#bigverdict'); if (v){ v.focus(); if (window.autoSpeak) window.autoSpeak(); } } catch(e){} }
 function keysOf(pieces){ return [...new Set(pieces.flatMap(x => x.es.length ? x.es.map(e => 'e:' + e.id) : ['t:' + norm(x.p).trim()]))]; }
 
 function analyse({title, subtitle = '', img = '', text, code = '', u = univers}){
@@ -287,8 +287,7 @@ function renderLexique(){
   if (!v.dataset.ready){
     v.innerHTML = `<h2>${L('Lexique','Glossary')}</h2><p class="lead">${L("Chaque ingrédient a sa fiche : ce que c'est, ses autres noms, où on le trouve.",'Each ingredient has its card: what it is, its other names, where it is found.')}</p>
       <div id="xday"></div><input type="search" id="xq" placeholder="${L('Chercher : caséine, linalool…','Search: casein, linalool…')}" aria-label="${L('Chercher','Search')}"><div id="xf" class="xf"></div><ul class="list" id="xl"></ul>`;
-    const d = new Date(), seed = d.getFullYear() * 1000 + Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
-    const e = D[seed % D.length];
+    const e = dayIngredient();
     $('#xday').innerHTML = `<div class="soft" style="margin:0 0 14px"><p style="margin:0;font-size:14px;color:var(--muted)">${L('Ingrédient du jour','Ingredient of the day')}</p><h3 style="margin:2px 0 6px">${esc(e.n)}</h3><p style="margin:0 0 6px">${esc(e.d)}</p><p style="margin:0;font-size:15px"><b>${L('Où on le trouve : ','Where it is found: ')}</b>${esc(e.o)}</p><button class="link" data-lx="${e.id}" style="padding:0;margin-top:6px">${L('Voir la fiche','See the card')}</button></div>`;
     v.dataset.ready = 1; $('#xq').addEventListener('input', renderLexique);
   }
@@ -366,9 +365,13 @@ document.addEventListener('click', e => {
 });
 
 if (LANG === 'en'){
-  [['liste','My list'],['reagi','I reacted'],['lexique','Glossary']].forEach(([t, l]) => { const s = document.querySelector(`nav [data-tab=${t}] span`); if (s) s.textContent = l; });
+  [['liste','My list'],['reagi','I reacted'],['lexique','Glossary'],['hub','Menu']].forEach(([t, l]) => { const s = document.querySelector(`nav [data-tab=${t}] span`); if (s) s.textContent = l; });
   document.querySelectorAll('.uni button').forEach(b => { b.textContent = U[b.dataset.u]; });
 }
-window.EXT = {get u(){ return univers; }, lookup, analyseText, foodBlock, mineLabels: () => mine.map(mineLabel)};
+function dayIngredient(){
+  const d = new Date(), seed = d.getFullYear() * 1000 + Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+  return D[seed % D.length];
+}
+window.EXT = {get u(){ return univers; }, lookup, analyseText, foodBlock, mineLabels: () => mine.map(mineLabel), renderListe, renderReagi, renderLexique, fiche, dayIngredient};
 setU(univers);
 })();

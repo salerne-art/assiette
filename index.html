@@ -163,6 +163,10 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
 .profilebar b{font-weight:800}
 .cmp summary{font-weight:800}
 .cmp li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.hubgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 18px}
+.hubtile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:18px;padding:14px;min-height:96px;cursor:pointer;font:inherit;color:var(--ink)}
+.hubtile svg{width:26px;height:26px;stroke:var(--deep);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hubtile b{font-weight:800;font-size:16px}.hubtile small{display:block;font-size:13px;color:var(--muted);line-height:1.35}
 .fiche dt{font-size:13px;color:var(--muted);margin-top:12px}.fiche dd{margin:2px 0 0}
 .btn.react{border:2px solid var(--rouge);background:#fff;color:#9c3b2c}
 @media (prefers-reduced-motion:reduce){header,nav{transition:none}}
@@ -233,6 +237,8 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
 <section class="view" id="v-lexique" hidden></section>
 
 <!-- Infos -->
+<section class="view" id="v-hub" hidden></section>
+
 <section class="view" id="v-info" hidden>
   <div class="langs" role="group" aria-label="Langue / Language"><button data-lang="fr">Français</button><button data-lang="en">English</button></div>
   <h2>Notre façon de voir</h2>
@@ -261,10 +267,10 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
   <button data-tab="liste" class="only-cm"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Ma liste</span></button>
   <button data-tab="reagi" class="only-cm"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16h.01"/></svg><span>J'ai réagi</span></button>
   <button data-tab="lexique" class="only-cm"><svg viewBox="0 0 24 24"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg><span>Lexique</span></button>
-  <button data-tab="info"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Infos</span></button>
+  <button data-tab="hub"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Menu</span></button>
 </nav>
 
-<div id="result" hidden role="dialog" aria-label="Résultat"><div class="inner"><button id="result-close">Fermer</button><div id="result-body"></div></div></div>
+<div id="result" hidden role="dialog" aria-modal="true" aria-label="Résultat"><div class="inner"><button id="result-close">Fermer</button><div id="result-body"></div></div></div>
 
 <div id="welcome" hidden><div class="inner">
   <h2>Bienvenue</h2>
