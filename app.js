@@ -376,13 +376,15 @@ const DIET = {
           ok: /en:vegan|vegan/},
   sansgluten: {k: ['ble','froment','seigle','orge','epeautre','kamut','petit epeautre','triticale','malt','extrait de malt','sirop de malt','gluten','semoule de ble','triticum vulgare','hydrolyzed wheat protein','proteines de ble hydrolysees','couscous','boulgour','chapelure','farine de ble','amidon de ble','son de ble','avoine','flocons d avoine','wheat','rye','barley','spelt','oats','malt extract'],
           ex: ['sans gluten','gluten free','ble noir','sarrasin'], ok: /no-gluten|gluten-free|sans-gluten/, note: DQ('L’avoine est parfois tolérée si elle est garantie sans gluten : à voir avec votre médecin.','Oats are sometimes tolerated if certified gluten-free: check with your doctor.')},
+  coeliaque: {k: ['ble','froment','seigle','orge','epeautre','kamut','petit epeautre','triticale','malt','extrait de malt','sirop de malt','gluten','semoule de ble','triticum vulgare','hydrolyzed wheat protein','proteines de ble hydrolysees','couscous','boulgour','chapelure','farine de ble','amidon de ble','son de ble','avoine','flocons d avoine','levure de biere','biere','wheat','rye','barley','spelt','oats','malt extract','traces de gluten','traces de ble','traces de cereales contenant du gluten','peut contenir du gluten','may contain gluten','traces of gluten'],
+          ex: ['sans gluten','gluten free','ble noir','sarrasin','avoine sans gluten','gluten free oats'], ok: /never-matches/, note: DQ('Le logo de l’épi barré et la mention « sans gluten » garantissent moins de 20 mg/kg. Au restaurant, le risque vient surtout de la contamination en cuisine : à signaler en commandant.','The crossed-grain logo and the “gluten-free” claim guarantee less than 20 mg/kg. In restaurants, the risk is mostly cross-contamination in the kitchen: mention it when ordering.')},
   sanslactose: {k: ['lait','lait entier','lait ecreme','lait en poudre','poudre de lait','lactose','lactoserum','petit lait','babeurre','creme','creme fraiche','yaourt','fromage frais','fromage blanc','lait concentre','ricotta','mascarpone','milk','milk powder','whey','cream','buttermilk','yogurt'],
           ex: ['sans lactose','lactose free','lait de coco','lait d amande','lait d avoine','lait de riz','lait de soja','creme de coco','beurre de cacao','coconut milk','oat milk','almond milk','soy milk'], ok: /no-lactose|lactose-free|sans-lactose/, note: DQ('Le beurre et les fromages affinés (comté, parmesan…) en contiennent très peu : beaucoup de personnes les tolèrent.','Butter and aged cheeses (comté, parmesan…) contain very little: many people tolerate them.')},
   sanssucre: {k: ['sucre','sucres','saccharose','sucre de canne','cassonade','vergeoise','sucre glace','sirop de glucose','glucose','sirop de glucose fructose','fructose','dextrose','maltodextrine','sucre inverti','sirop de sucre inverti','sirop de mais','sirop d agave','sirop d erable','sirop de riz','melasse','caramel','sugar','cane sugar','glucose syrup','dextrose','maltodextrin','corn syrup','invert sugar'],
           ex: ['sans sucre ajoute','sans sucres ajoutes','no added sugar','sucres naturellement presents'], ok: /no-added-sugar|sans-sucres-ajoutes/}
 };
-Object.values(DIET).forEach(d => { d.keys = d.k.map(w => ' ' + norm(w).trim() + ' '); d.exs = d.ex.map(w => ' ' + norm(w).trim() + ' '); });
-const DIET_N = {vegan: DQ('Végane','Vegan'), sansgluten: DQ('Sans gluten','Gluten-free'), sanslactose: DQ('Sans lactose','Lactose-free'), sanssucre: DQ('Sans sucre ajouté','No added sugar')};
+Object.values(DIET).forEach(d => { d.keys = d.k.map(w => ' ' + norm(w).trim() + ' '); d.exs = d.ex.map(w => ' ' + norm(w).trim() + ' ').sort((a, b) => b.length - a.length); });
+const DIET_N = {coeliaque: DQ('Maladie cœliaque','Coeliac disease'), vegan: DQ('Végane','Vegan'), sansgluten: DQ('Sans gluten','Gluten-free'), sanslactose: DQ('Sans lactose','Lactose-free'), sanssucre: DQ('Sans sucre ajouté','No added sugar')};
 function dietCheck(k, text){
   const d = DIET[k]; let t = ' ' + norm(text).trim() + ' ';
   d.exs.forEach(x => { t = t.split(x).join(' '); });
@@ -428,7 +430,7 @@ function dietBlock(ev, only){
     : `<div class="algcross"><b>${esc(r.n)}${many ? ' · ' + esc(r.p.name) : ''}</b>${DQ('Contient : ','Contains: ')}${esc(r.h.join(', '))}${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>`).join('');
 }
 window.dietHits = text => people.flatMap(p => (p.profiles || []).filter(k => DIET[k]).flatMap(k => dietCheck(k, text).length ? [DIET_N[k]] : []));
-window.dietBoxText = text => dietBlock({text, title: '', foods: [], adds: []}, ['vegan','sansgluten']);
+window.dietBoxText = text => dietBlock({text, title: '', foods: [], adds: []}, ['vegan','sansgluten','coeliaque']);
 function additifEditor(id){
   const p = people.find(x => x.id === id); if (!p) return;
   const a = p.addf = p.addf || {fams: [], codes: []};

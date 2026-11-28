@@ -208,6 +208,7 @@ const PROF_EN = {
   intolerance: ["Histamine intolerance","Intermediate thresholds, based on the SIGHI list."],
   mastocytose: ["Mastocytosis, MCAS","The most cautious: additives and ultra-processing count too."],
   vegan: ["Vegan","No animal ingredients: meat, fish, milk, egg, honey, gelatine, carmine, beeswax…"],
+  coeliaque: ["Coeliac disease","The strictest: wheat, rye, barley, spelt, kamut, malt, oats not certified gluten-free, and “traces of gluten” warnings too."],
   sansgluten: ["Gluten-free","Wheat, rye, barley, spelt, kamut, malt… spotted, including in trace warnings."],
   sanslactose: ["Lactose-free","Milk, cream, whey, milk powder… Aged cheeses and butter contain very little."],
   sanssucre: ["No added sugar","Sugar, syrups, dextrose, maltodextrin… Sugars naturally present (fruit, milk) are not counted."],

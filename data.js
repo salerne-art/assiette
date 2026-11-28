@@ -175,6 +175,7 @@ window.PROFILES = {
   intolerance: {n:"Intolérance à l'histamine", kind:"hist", d:"Seuils intermédiaires, d'après la liste SIGHI."},
   mastocytose: {n:"Mastocytose, SAMA", kind:"hist", d:"Le plus prudent : additifs et ultra-transformation comptent aussi."},
   vegan: {n:"Végane", kind:"diet", d:"Aucun ingrédient d'origine animale : viande, poisson, lait, œuf, miel, gélatine, carmin, cire d'abeille…"},
+  coeliaque: {n:"Maladie cœliaque", kind:"diet", d:"Le plus strict : blé, seigle, orge, épeautre, kamut, malt, avoine non garantie sans gluten, et aussi les mentions « traces de gluten »."},
   sansgluten: {n:"Sans gluten", kind:"diet", d:"Blé, seigle, orge, épeautre, kamut, malt… repérés, y compris dans les mentions de traces."},
   sanslactose: {n:"Sans lactose", kind:"diet", d:"Lait, crème, lactosérum, poudre de lait… Les fromages affinés et le beurre en contiennent très peu."},
   sanssucre: {n:"Sans sucre ajouté", kind:"diet", d:"Sucre, sirops, dextrose, maltodextrine… Les sucres naturellement présents (fruit, lait) ne sont pas comptés."},
