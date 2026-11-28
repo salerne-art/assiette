@@ -127,7 +127,7 @@ function sensGauge(t){
 
 /* ---------- Analyse d'une composition (Corps, Maison) ---------- */
 let last = null;
-function openSheet(h){ $('#result-body').innerHTML = h; $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0; }
+function openSheet(h){ $('#result-body').innerHTML = h; $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0; try { const v = $('#bigverdict'); if (v) v.focus(); } catch(e){} }
 function keysOf(pieces){ return [...new Set(pieces.flatMap(x => x.es.length ? x.es.map(e => 'e:' + e.id) : ['t:' + norm(x.p).trim()]))]; }
 
 function analyse({title, subtitle = '', img = '', text, code = '', u = univers}){
@@ -141,6 +141,13 @@ function analyse({title, subtitle = '', img = '', text, code = '', u = univers})
   const c = n === 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : 3;
   const words = [L('Aucun repère officiel trouvé','No official flag found'), L('À connaître','Worth knowing'), L('Vigilance','Take care'), L('Nombreux repères','Many flags')];
   let h = `<div class="rhead">${img ? `<img src="${esc(img)}" alt="">` : ''}<div><h2>${esc(title)}</h2>${subtitle ? `<p class="muted">${esc(subtitle)}</p>` : ''}</div></div>`;
+  if (text.trim() && window.verdictHTML){
+    const mh = mineHit(norm(text));
+    const vc = mh.length ? 3 : c;
+    const sentence = mh.length ? L('Contient un élément de votre liste','Contains something from your list') : [L('Rien à signaler','Nothing to flag'), L('Quelques repères à connaître','A few flags worth knowing'), L('Vigilance','Take care'), L('Nombreux repères : prudence','Many flags: be careful')][c];
+    const say = [title, sentence].concat(mh.length ? [L('Votre liste : ','Your list: ') + mh.map(mineLabel).join(', ')] : []).concat(off.length ? [L('Repères : ','Flags: ') + off.map(e => e.n).join(', ')] : []).concat(hz.map(x => L(x.e, x.en))).join('. ');
+    h += window.verdictHTML(vc, sentence, say);
+  }
   if (!text.trim()) h += `<div class="soft">${L("La composition de ce produit n'est pas dans la base. Photographiez la liste d'ingrédients au dos : l'analyse se fait sur le téléphone.","This product's ingredients are not in the database. Photograph the ingredient list on the back: the analysis runs on the phone.")}</div><button class="btn" data-photo="1">${L("Photographier les ingrédients","Photograph the ingredients")}</button>`;
   else {
     h += gauge(L('Repères officiels','Official flags'), c, words[c] + (n ? ' · ' + n : ''), L('Les mêmes pour tout le monde : allergènes déclarés, substances sensibilisantes, mentions de danger.','The same for everyone: declared allergens, sensitising substances, hazard statements.'));

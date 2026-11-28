@@ -166,12 +166,39 @@ function nutritionBlock(ev, m){
   if (has('healthy') || has('diabete')) h += `<div class="row add"><input id="portion" inputmode="decimal" value="${esc(g)}" aria-label="${T('Portion en grammes')}"><span>g</span><button class="btn alt" id="add-day">${T('Ajouter à ma journée')}</button></div>`;
   return h + `</div>`;
 }
+
+/* ---------- Phrase-réponse et lecture à voix haute (accessibilité) ---------- */
+const SPEAK_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>';
+function verdictHTML(c, sentence, speakText){
+  window._speak = speakText;
+  const cls = c == null ? 'unknown' : COLORS[c];
+  return `<div class="bigverdict ${cls}" tabindex="-1" id="bigverdict"><span>${esc(sentence)}</span>${'speechSynthesis' in window ? `<button class="speak" id="speak" aria-label="${LANG === 'en' ? 'Read aloud' : 'Lire à voix haute'}">${SPEAK_SVG}<span>${LANG === 'en' ? 'Read aloud' : 'Lire à voix haute'}</span></button>` : ''}</div>`;
+}
+window.verdictHTML = verdictHTML;
+function speakNow(){
+  try {
+    const s = window.speechSynthesis; if (!s || !window._speak) return;
+    if (s.speaking){ s.cancel(); return; }
+    const u = new SpeechSynthesisUtterance(window._speak); u.lang = LANG === 'en' ? 'en-GB' : 'fr-FR'; u.rate = 0.95; s.speak(u);
+  } catch(e){}
+}
+document.addEventListener('click', e => { if (e.target.closest('#speak')) speakNow(); });
+const VERDICT = c => LANG === 'en'
+  ? [ 'Suits you', 'In moderation', 'With caution', 'Better avoided today'][c] ?? 'Not enough information'
+  : [ 'Ça vous convient', 'Avec modération', 'Avec prudence', "Plutôt à éviter aujourd'hui"][c] ?? "Pas assez d'informations";
+
 function renderResult(ev){
   lastEv = ev;
   const m = me();
   const histProfiles = m.profiles.filter(p => PROFILES[p].kind === 'hist');
   const nutProfiles = m.profiles.filter(p => PROFILES[p].kind === 'nut');
   let h = `<div class="rhead">${ev.img ? `<img src="${esc(ev.img)}" alt="">` : ''}<div><h2>${esc(ev.title)}</h2>${ev.subtitle ? `<p class="muted">${esc(ev.subtitle)}</p>` : ''}</div></div>`;
+  {
+    const v = personVerdict(ev, m).worst, c = ev.empty ? null : v;
+    const flagged = ev.foods.filter(f => f.l >= 2).map(f => f.n).concat(ev.adds.filter(x => x.c === 'hist').map(x => x.n));
+    const say = [ev.title, VERDICT(c)].concat(flagged.length ? [(LANG === 'en' ? 'Points of attention: ' : 'Points d\'attention : ') + flagged.join(', ')] : []).join('. ');
+    h += verdictHTML(c, VERDICT(c), say);
+  }
   if (ev.empty) h += `<div class="soft">${T("Nous n'avons pas trouvé assez d'informations pour vous répondre. Vous pouvez photographier la liste d'ingrédients, ou la taper.")}</div>`;
   if (histProfiles.length){
     const c = Math.max(...histProfiles.map(p => profileColor(ev, p, m)));
@@ -213,6 +240,7 @@ function renderResult(ev){
   $('#result-body').innerHTML = h;
   $('#result').hidden = false;
   document.body.classList.add('sheet-open');
+  try { $('#bigverdict').focus(); } catch(e){}
 }
 function feedbackLink(ev){
   if (!window.CONTACT_EMAIL) return '';
@@ -346,7 +374,7 @@ function renderDay(){
   $('#day').innerHTML = h;
 }
 $('#day').addEventListener('click', e => { if (e.target.id === 'day-reset'){ store.set('journee', {date: today(), items: []}); renderDay(); } });
-$('#result-close').addEventListener('click', () => { $('#result').hidden = true; document.body.classList.remove('sheet-open'); });
+$('#result-close').addEventListener('click', () => { try { speechSynthesis.cancel(); } catch(e){} $('#result').hidden = true; document.body.classList.remove('sheet-open'); });
 
 /* ---------- Open Food Facts ---------- */
 const OFF_FIELDS = 'serving_size,serving_quantity,product_name_en,ingredients_text_en,product_name_fr,product_name,brands,ingredients_text_fr,ingredients_text,additives_tags,nova_group,labels_tags,categories_tags,nutriments,image_front_small_url';
@@ -434,17 +462,63 @@ async function ocr(file, out, msg){
   try {
     if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
     const r = await Tesseract.recognize(file, LANG === 'en' ? 'eng' : 'fra', {logger: m => { if (m.status === 'recognizing text') msg.textContent = T('Lecture… {p} %', {p: Math.round(m.progress * 100)}); }});
-    out.value = r.data.text.trim(); msg.textContent = T("Texte lu. Corrigez-le si besoin, puis lancez l'analyse.");
+    const txt = r.data.text.trim(), conf = r.data.confidence || 0;
+    const words = txt.split(/[\s,;.:()]+/).filter(Boolean);
+    const good = words.filter(w => /^[a-zà-ÿœæ'’-]{3,}$/i.test(w)).length / Math.max(words.length, 1);
+    out.value = txt;
+    msg.dataset.bad = '';
+    if (conf < 60 || good < 0.5 || words.length < 2){
+      msg.dataset.bad = '1';
+      msg.textContent = LANG === 'en'
+        ? 'The photo is hard to read. Photograph the ingredient list itself (often on the back), flat, sharp and well lit, filling the frame. For a product with a barcode, scanning it is often simpler.'
+        : "La photo est difficile à lire. Photographiez la liste d'ingrédients elle-même (souvent au dos), bien à plat, nette et bien éclairée, en remplissant la photo. Pour un produit avec code-barres, le scanner est souvent plus simple.";
+      return false;
+    }
+    msg.textContent = T("Texte lu. Corrigez-le si besoin, puis lancez l'analyse.");
     return true;
   } catch(e){ msg.textContent = T("La lecture de photo n'est pas disponible ici. Vous pouvez taper ou dicter le texte."); return false; }
 }
+/* Photo : on cherche d'abord un code-barres dans l'image, puis on lit le texte */
+async function barcodeFromImage(file){
+  try {
+    if ('BarcodeDetector' in window){
+      const det = new BarcodeDetector({formats: ['ean_13','ean_8','upc_a','upc_e']});
+      const c = await det.detect(await createImageBitmap(file));
+      if (c.length) return c[0].rawValue;
+    } else {
+      if (!window.ZXing) await loadScript('https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js');
+      const url = URL.createObjectURL(file);
+      try { const r = await new ZXing.BrowserMultiFormatReader().decodeFromImageUrl(url); if (r) return r.getText(); } finally { URL.revokeObjectURL(url); }
+    }
+  } catch(e){}
+  return null;
+}
+function photoHelp(){
+  const en = LANG === 'en';
+  $('#result-body').innerHTML = `<h2>${en ? 'Hard to read' : 'Difficile à lire'}</h2>
+    <div class="soft">${en ? 'The big words on the front of a pack rarely give the ingredients, and curved or shiny bottles are hard to read.' : "Les grands mots de la face avant donnent rarement la composition, et les bouteilles arrondies ou brillantes se lisent mal."}</div>
+    <p><b>${en ? 'Two simple ways:' : 'Deux façons simples :'}</b></p>
+    <p>${en ? '1. Scan the barcode: it holds the full list of ingredients.' : '1. Scanner le code-barres : il contient toute la composition.'}</p>
+    <button class="btn" id="help-scan">${en ? 'Scan the barcode' : 'Scanner le code-barres'}</button>
+    <p>${en ? '2. Or photograph the ingredient list itself, often on the back: flat, sharp, well lit, filling the frame.' : "2. Ou photographier la liste d'ingrédients elle-même, souvent au dos : bien à plat, nette, bien éclairée, en remplissant la photo."}</p>
+    <button class="btn alt" id="help-photo">${en ? 'Take another photo' : 'Reprendre une photo'}</button>`;
+  $('#result').hidden = false; document.body.classList.add('sheet-open');
+  $('#help-scan').addEventListener('click', () => { $('#result').hidden = true; document.body.classList.remove('sheet-open'); window.scrollTo({top: 0, behavior: 'smooth'}); startScan(); });
+  $('#help-photo').addEventListener('click', () => { $('#result').hidden = true; document.body.classList.remove('sheet-open'); $('#ing-photo').click(); });
+}
 $('#ing-photo').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
+  e.target.value = '';
+  status(LANG === 'en' ? 'Reading the photo…' : 'Lecture de la photo…');
+  const code = await barcodeFromImage(f);
+  if (code){ status(''); return lookup(code); }
+  status('');
   $('#ing-panel').open = true;
   $('#ing-msg').textContent = T('Lecture de la photo… (la première fois, cela peut prendre une minute)');
   try { $('#ing-panel').scrollIntoView({behavior: 'smooth', block: 'start'}); } catch(err){ $('#ing-panel').scrollIntoView(); }
-  if (await ocr(f, $('#ing-text'), $('#ing-msg'))) analyseIngredients();
-  e.target.value = '';
+  const ok = await ocr(f, $('#ing-text'), $('#ing-msg'));
+  if (ok) analyseIngredients();
+  else if ($('#ing-msg').dataset.bad) photoHelp();
 });
 function analyseIngredients(){
   const text = $('#ing-text').value; if (!text.trim()) return;
