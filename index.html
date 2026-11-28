@@ -159,6 +159,10 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
 .speak{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:22px;background:rgba(255,255,255,.75);color:inherit;font:700 15px Nunito,sans-serif;padding:8px 14px;min-height:44px;cursor:pointer}
 .offline{background:#121a16;color:#fff;border-radius:16px;padding:8px 14px;font-size:14px;text-align:center;margin:0 0 10px}
 .chip.tex.like{background:#dcefe0;border-color:#6aa57a;color:#1f5a33}.chip.tex.dislike{background:#f6d6d0;border-color:#c45a47;color:#8e2e22;text-decoration:line-through}
+.profilebar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:10px 14px;margin:0 0 10px;font-size:15px}
+.profilebar b{font-weight:800}
+.cmp summary{font-weight:800}
+.cmp li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .fiche dt{font-size:13px;color:var(--muted);margin-top:12px}.fiche dd{margin:2px 0 0}
 .btn.react{border:2px solid var(--rouge);background:#fff;color:#9c3b2c}
 @media (prefers-reduced-motion:reduce){header,nav{transition:none}}
@@ -172,6 +176,7 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
 <p id="univers-sub" class="muted"></p>
 <!-- Scanner -->
 <section class="view" id="v-scan">
+  <div id="profilebar" class="profilebar"></div>
   <div id="viewfinder"><video id="video" playsinline muted></video><p class="hint">Posez le code-barres dans l'assiette</p></div>
   <p id="scan-status" aria-live="polite"></p>
   <button class="btn" id="scan-btn">Scanner un code-barres</button>
@@ -214,8 +219,8 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
   <div id="partage"></div>
   <div id="voyage"></div>
   <p id="me-msg" class="muted" aria-live="polite"></p>
-  <details><summary>Mon profil</summary>
-    <form id="me-form"><input type="text" id="me-name" aria-label="Votre prénom"><div id="me-checks"></div><button class="btn">Enregistrer</button></form>
+  <details id="me-panel"><summary>Mon profil</summary>
+    <form id="me-form"><input type="text" id="me-name" aria-label="Votre prénom"><div id="me-checks"></div><button class="btn">Enregistrer</button></form><h3 style="margin-top:14px">Affichage</h3><div id="options"></div>
   </details>
   <details open><summary>Ajouter une personne</summary>
     <form id="person-form"><input type="text" id="person-name" placeholder="Prénom" aria-label="Prénom"><div id="new-checks"></div><button class="btn">Ajouter à la tablée</button></form>

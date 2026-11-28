@@ -437,6 +437,36 @@ document.addEventListener('click', e => {
   const f = FOODS.find(x => x.id === b.dataset.swap); if (f) renderResult(evaluate({title: f.n, subtitle: f.g + T(' · aliment brut'), rawFood: f, source: 'aliment'}));
 });
 
+
+/* ---------- Mon profil toujours accessible, et comparaison des profils ---------- */
+const PL = (f, e) => LANG === 'en' ? e : f;
+function renderOptions(){
+  const box = $('#options'); if (!box) return;
+  box.innerHTML = `<label class="check"><input type="checkbox" id="opt-compare" ${store.get('opt_compare', false) ? 'checked' : ''}><span>${PL('Afficher « Comparer selon les profils » sous chaque résultat','Show “Compare across profiles” under each result')}<small>${PL('Caché par défaut, pour un affichage plus léger.','Hidden by default, for a lighter display.')}</small></span></label>`;
+}
+document.addEventListener('change', e => { if (e.target.id === 'opt-compare') store.set('opt_compare', e.target.checked); });
+function renderProfileBar(){
+  const el = $('#profilebar'); if (!el) return;
+  const m = me(), names = m.profiles.map(p => PROFILES[p].n);
+  el.innerHTML = `<span>${PL('Mon profil : ','My profile: ')}<b>${esc(names.join(', ') || PL('sans contrainte','no restrictions'))}</b></span><button class="link" id="edit-profile">${PL('Modifier','Edit')}</button>`;
+}
+function openProfile(){
+  $('#result').hidden = true; document.body.classList.remove('sheet-open');
+  $('#me-checks').innerHTML = profileChecks('mep', me().profiles);
+  show('table'); const d = $('#me-panel'); d.open = true;
+  setTimeout(() => d.scrollIntoView({behavior: 'smooth', block: 'start'}), 50);
+}
+document.addEventListener('click', e => { if (e.target.closest('#edit-profile')) openProfile(); });
+function compareBlock(ev){
+  if (ev.empty) return '';
+  const rows = Object.keys(PROFILES).filter(p => !['info','none','sens','cycle','fer'].includes(PROFILES[p].kind)).map(p => {
+    const c = profileColor(ev, p, {profiles: [p], ok: [], name: ''});
+    return {p, c};
+  });
+  const words = [PL('Convient','Suits'), PL('Avec modération','In moderation'), PL('Avec prudence','With caution'), PL('Plutôt à éviter','Better avoided')];
+  return `<details class="soft cmp"><summary>${PL('Comparer selon les profils','Compare across profiles')}</summary><p class="muted" style="font-size:14px;margin:6px 0">${PL('Le même produit, vu par chaque profil : pour comprendre pourquoi l’un peut le manger et l’autre non.','The same product, seen by each profile: to understand why one person can eat it and another cannot.')}</p><ul style="list-style:none;padding:0;margin:0">${rows.map(r => `<li>${dot(r.c)}<span><b>${esc(PROFILES[r.p].n)}</b> · ${r.c == null ? PL('pas assez d’informations','not enough information') : words[r.c]}</span></li>`).join('')}</ul><button class="link" id="edit-profile" style="margin-top:8px">${PL('Changer mon profil','Change my profile')}</button></details>`;
+}
+
 /* ---------- Rendu d'un résultat ---------- */
 const COLORS = ['vert','jaune','orange','rouge'];
 function gauge(label, c, word, hint){
@@ -509,6 +539,7 @@ function renderResult(ev){
   nutProfiles.forEach(p => { const c = profileColor(ev, p, m); h += gauge(PROFILES[p].n, c, NUT_WORDS[c], PROFILES[p].d); });
   if (ev.bio != null) h += `<p class="badge ${ev.bio ? 'bio' : ''}">${ev.bio ? T('Bio') : T('Non bio')}<span>${T('Information de qualité, sans effet sur la jauge histamine.')}</span></p>`;
   h += nutritionBlock(ev, m);
+  if (store.get('opt_compare', false)) h += compareBlock(ev);
   h += swapBlock(ev, m);
   h += sensBlock(ev);
   h += tasteBlock(ev);
@@ -1207,7 +1238,7 @@ $('#me-form').addEventListener('submit', e => {
   e.preventDefault();
   me().name = $('#me-name').value.trim() || T('Moi');
   me().profiles = [...document.querySelectorAll('[name=mep]:checked')].map(x => x.value).filter(x => x !== 'libre');
-  savePeople(); renderPeople(); renderSearch(); renderDay(); $('#me-msg').textContent = T('Votre profil est enregistré.');
+  savePeople(); renderPeople(); renderSearch(); renderDay(); renderProfileBar(); $('#me-msg').textContent = T('Votre profil est enregistré.');
 });
 
 /* ---------- Onglets ---------- */
@@ -1224,7 +1255,7 @@ function start(){
   $('#me-name').value = me().name;
   $('#me-checks').innerHTML = profileChecks('mep', me().profiles);
   $('#new-checks').innerHTML = profileChecks('newp', []);
-  renderPeople(); renderSearch(); renderHistory(); renderDay();
+  renderPeople(); renderSearch(); renderHistory(); renderDay(); renderProfileBar(); renderOptions();
   $('#info-feedback').innerHTML = feedbackLink(null);
   $('#mesures').innerHTML = mesuresHTML();
   readSharedLink();
