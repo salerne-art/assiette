@@ -147,7 +147,7 @@ function analyse({title, subtitle = '', img = '', text, code = '', u = univers})
     h += sensGauge(norm(text));
     if (hz.length) h += `<h3>${L("Mentions de danger sur l'étiquette","Hazard statements on the label")}</h3>` + hz.map(x => `<div class="soft"><b>${x.t}</b> · ${esc(L(x.e, x.en))}</div>`).join('');
     h += `<h3>${L('Composition','Ingredients')}</h3><p class="muted" style="font-size:14px">${L('Touchez un ingrédient en couleur pour ouvrir sa fiche. En gris : pas encore dans le Lexique.','Tap a coloured ingredient to open its card. Grey: not in the Glossary yet.')}</p><div class="ichips">` +
-      pieces.map(x => x.es.length ? `<button class="ichip${x.me ? ' me' : x.es[0].off ? ' of' : ''}" data-f="${x.es[0].id}">${esc(x.p)}</button>` : `<span class="ichip">${esc(x.p)}</span>`).join('') + `</div>`;
+      pieces.map(x => x.es.length ? `<button class="ichip${x.me ? ' me' : x.es[0].off ? ' of' : ''}" data-lx="${x.es[0].id}">${esc(x.p)}</button>` : `<span class="ichip">${esc(x.p)}</span>`).join('') + `</div>`;
     h += `<div class="nuance">${L('Un ingrédient non trouvé dans la composition disponible ne veut pas dire « sans risque ». Une note officielle ne dit rien de votre sensibilité personnelle, et inversement.','An ingredient not found in the available list does not mean “risk-free”. An official flag says nothing about your personal sensitivity, and the other way round.')}</div>`;
     h += `<button class="btn react" data-react="1">${L("J'ai réagi à ce produit","I reacted to this product")}</button>`;
   }
@@ -211,7 +211,7 @@ function foodBlock(ev){
   last = {name: ev.title, u: 'a', keys: keysOf(pieces), labels: Object.fromEntries(pieces.filter(x => !x.es.length).map(x => ['t:' + norm(x.p).trim(), x.p]))};
   const allerg = entriesIn(norm(ev.text || '')).filter(e => e.u.includes('a') && e.s === INCO);
   let h = sensGauge(norm(text));
-  if (allerg.length) h += `<p class="muted" style="font-size:14px">${L('Allergènes à déclaration obligatoire repérés : ','Mandatory allergens spotted: ')}${allerg.map(e => `<button class="ichip" data-f="${e.id}">${esc(e.n)}</button>`).join(' ')}</p>`;
+  if (allerg.length) h += `<p class="muted" style="font-size:14px">${L('Allergènes à déclaration obligatoire repérés : ','Mandatory allergens spotted: ')}${allerg.map(e => `<button class="ichip" data-lx="${e.id}">${esc(e.n)}</button>`).join(' ')}</p>`;
   if (ev.text) h += `<button class="btn alt react" data-react="1">${L("J'ai réagi à ce produit","I reacted to this product")}</button>`;
   return h;
 }
@@ -264,7 +264,7 @@ function renderReagi(){
   const com = Object.keys(cnt).filter(k => cnt[k] > 1).sort((a, b) => cnt[b] - cnt[a]);
   const name = k => k.startsWith('e:') ? (byId[k.slice(2)] || {n: k.slice(2)}).n : (lab[k] || k.slice(2));
   const per = k => LANG === 'en' ? `in ${cnt[k]} of ${reacts.length} products` : `dans ${cnt[k]} produits sur ${reacts.length}`;
-  h += com.length ? '<ul class="xlist">' + com.map(k => `<li style="display:block"><div>${k.startsWith('e:') ? `<button class="ichip of" data-f="${k.slice(2)}">${esc(name(k))}</button>` : esc(name(k))} <small style="display:inline">· ${per(k)}</small></div><div class="cbar"><i style="width:${Math.round(cnt[k] / reacts.length * 100)}%"></i></div></li>`).join('') + '</ul>' : `<p class="muted">${L("Aucun ingrédient commun repéré pour l'instant.",'No shared ingredient spotted yet.')}</p>`;
+  h += com.length ? '<ul class="xlist">' + com.map(k => `<li style="display:block"><div>${k.startsWith('e:') ? `<button class="ichip of" data-lx="${k.slice(2)}">${esc(name(k))}</button>` : esc(name(k))} <small style="display:inline">· ${per(k)}</small></div><div class="cbar"><i style="width:${Math.round(cnt[k] / reacts.length * 100)}%"></i></div></li>`).join('') + '</ul>' : `<p class="muted">${L("Aucun ingrédient commun repéré pour l'instant.",'No shared ingredient spotted yet.')}</p>`;
   h += `<div class="nuance">${L("Ces ingrédients reviennent dans les produits que vous avez signalés. C'est une piste, un point de départ, et en aucun cas un aboutissement. Seul un allergologue peut confirmer une allergie : vous pouvez lui montrer cette liste.",'These ingredients come up in the products you reported. It is a lead, a starting point, and never a conclusion. Only an allergist can confirm an allergy: you can show them this list.')}</div><button class="btn" id="cpsum">${L("Copier pour l'allergologue",'Copy for the allergist')}</button><div id="cpout"></div>`;
   v.innerHTML = h;
   v.dataset.sum = [L("Produits auxquels j'ai réagi :",'Products I reacted to:'), ...reacts.map(p => '- ' + p.name + ' (' + U[p.u] + ')'), '', L('Ingrédients en commun :','Shared ingredients:'), ...com.map(k => '- ' + name(k) + ' : ' + per(k)), '', L("Piste de départ établie avec l'appli Juste une Assiette, à confirmer par un allergologue.",'Starting point found with the Juste une Assiette app, to be confirmed by an allergist.')].join('\n');
@@ -282,7 +282,7 @@ function renderLexique(){
   $('#xf').innerHTML = [['all', L('Tout','All')], ['a', U.a], ['c', U.c], ['m', U.m]].map(([k, l]) => `<button class="chip" data-lf="${k}" aria-pressed="${lf === k}">${l}</button>`).join('');
   const qn = norm($('#xq').value).trim();
   const list = D.filter(e => (lf === 'all' || e.u.includes(lf)) && (!qn || e.ns.includes(qn) || e.keys.some(k => k.includes(qn)))).sort((a, b) => a.n.localeCompare(b.n, 'fr'));
-  $('#xl').innerHTML = list.length ? list.map(e => `<li><button data-f="${e.id}">${[...e.u].map(u => `<i class="udot u-${u}"></i>`).join('')}<span><b>${esc(e.n)}</b><small>${esc([...e.fr, ...e.en].slice(0, 4).join(', '))}</small></span></button></li>`).join('') : `<li class="soft">${L('Rien trouvé. Ce nom manque peut-être : signalez-le via « Donner mon avis ».','Nothing found. This name may be missing: report it with “Give feedback”.')}</li>`;
+  $('#xl').innerHTML = list.length ? list.map(e => `<li><button data-lx="${e.id}">${[...e.u].map(u => `<i class="udot u-${u}"></i>`).join('')}<span><b>${esc(e.n)}</b><small>${esc([...e.fr, ...e.en].slice(0, 4).join(', '))}</small></span></button></li>`).join('') : `<li class="soft">${L('Rien trouvé. Ce nom manque peut-être : signalez-le via « Donner mon avis ».','Nothing found. This name may be missing: report it with “Give feedback”.')}</li>`;
 }
 
 /* ---------- Univers ---------- */
@@ -307,7 +307,7 @@ function setU(u){
 document.addEventListener('click', e => {
   const b = e.target.closest('button,[data-photo]'); if (!b) return;
   if (b.closest('.uni') && b.dataset.u) return setU(b.dataset.u);
-  if (b.dataset.f) return fiche(b.dataset.f);
+  if (b.dataset.lx) return fiche(b.dataset.lx);
   if (b.dataset.photo){ $('#result').hidden = true; document.body.classList.remove('sheet-open'); $('#ing-photo').click(); return; }
   if (b.dataset.react && last){ reacts.push({...last, date: Date.now()}); saveReacts(); b.textContent = L("Ajouté à « J'ai réagi »",'Added to “I reacted”'); b.disabled = true; return; }
   if (b.dataset.tog){ const id = b.dataset.tog; if (inMine(id)) mine = mine.filter(m => !(m.t === 'id' && m.v === id)); else mine.push({t: 'id', v: id}); saveMine(); fiche(id); if (!$('#v-liste').hidden) renderListe(); return; }
@@ -326,7 +326,7 @@ document.addEventListener('click', e => {
 
 /* Sources dans l'onglet Infos */
 const info = $('#info-feedback');
-if (info) info.insertAdjacentHTML('beforebegin', `<h3>${L('Corps et Maison','Body and Home')}</h3><p>${L("Deux jauges ici aussi. <b>Repères officiels</b> : allergènes à déclarer, substances classées sensibilisantes, mentions de danger (H317, EUH208…), les mêmes pour tout le monde. <b>Ma sensibilité</b> : ce que vous avez mis dans votre liste, sous tous ses noms. Point de départ, jamais aboutissement : seul un allergologue confirme une allergie.","Two gauges here too. <b>Official flags</b>: allergens to declare, substances classed as sensitising, hazard statements (H317, EUH208…), the same for everyone. <b>My sensitivity</b>: what you put in your list, under all its names. A starting point, never a conclusion: only an allergist confirms an allergy.")}</p><p class="muted" style="font-size:14px">${L('Sources : règlements européens INCO 1169/2011, cosmétique 1223/2009 et 2023/1545, CLP 1272/2008, détergents 648/2004. Données produit : Open Beauty Facts, Open Products Facts.','Sources: EU regulations 1169/2011, 1223/2009 and 2023/1545, 1272/2008, 648/2004. Product data: Open Beauty Facts, Open Products Facts.')}</p>`);
+if (info) info.insertAdjacentHTML('beforebegin', `<h3>${L('Notre charte','Our charter')}</h3><div class="promise"><p>${L("<b>Juste une Assiette est gratuite pour l'essentiel.</b> Aucune marque ne peut acheter une note ou modifier une jauge. Les liens affiliés et les partenariats, toujours signalés, servent seulement à faire vivre l'outil.",'<b>Juste une Assiette is free for the essentials.</b> No brand can buy a rating or change a gauge. Affiliate links and partnerships, always disclosed, only help keep the tool alive.')}</p></div><h3>${L('Corps et Maison','Body and Home')}</h3><p>${L("Deux jauges ici aussi. <b>Repères officiels</b> : allergènes à déclarer, substances classées sensibilisantes, mentions de danger (H317, EUH208…), les mêmes pour tout le monde. <b>Ma sensibilité</b> : ce que vous avez mis dans votre liste, sous tous ses noms. Point de départ, jamais aboutissement : seul un allergologue confirme une allergie.","Two gauges here too. <b>Official flags</b>: allergens to declare, substances classed as sensitising, hazard statements (H317, EUH208…), the same for everyone. <b>My sensitivity</b>: what you put in your list, under all its names. A starting point, never a conclusion: only an allergist confirms an allergy.")}</p><p class="muted" style="font-size:14px">${L('Sources : règlements européens INCO 1169/2011, cosmétique 1223/2009 et 2023/1545, CLP 1272/2008, détergents 648/2004. Données produit : Open Beauty Facts, Open Products Facts.','Sources: EU regulations 1169/2011, 1223/2009 and 2023/1545, 1272/2008, 648/2004. Product data: Open Beauty Facts, Open Products Facts.')}</p>`);
 
 if (LANG === 'en'){
   [['liste','My list'],['reagi','I reacted'],['lexique','Glossary']].forEach(([t, l]) => { const s = document.querySelector(`nav [data-tab=${t}] span`); if (s) s.textContent = l; });

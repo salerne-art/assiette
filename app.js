@@ -66,7 +66,8 @@ function prepFlags(text, cats){
 }
 
 /* Construit une évaluation à partir d'éléments bruts */
-function evaluate({code = '', title, subtitle = '', img = '', text = '', cats = [], addNums = [], nova = null, bio = null, nutr = null, source, questions = [], rawFood = null}){
+function evaluate(args){
+  const {code = '', title, subtitle = '', img = '', text = '', cats = [], addNums = [], nova = null, bio = null, nutr = null, source, questions = [], rawFood = null} = args;
   const foods = rawFood ? [rawFood] : findFoods(text);
   const prep = prepFlags(title + ' ' + text + ' ' + cats.join(' ').replace(/[a-z]{2}:/g,' ').replace(/-/g,' '), cats);
   const adds = addNums.map(classifyAdditive);
@@ -86,7 +87,7 @@ function evaluate({code = '', title, subtitle = '', img = '', text = '', cats = 
   }
   const qs = [...questions];
   if (foods.some(f => f.t.includes('P'))) qs.push(T("Le poisson ou la viande sont-ils vraiment frais du jour ?"));
-  return {title, subtitle, img, text, foods, prep, adds, other, proc, hl, contrib, code, nova, bio, q, nutr, source, questions: [...new Set(qs)],
+  return {args, cats, title, subtitle, img, text, foods, prep, adds, other, proc, hl, contrib, code, nova, bio, q, nutr, source, questions: [...new Set(qs)],
           empty: !foods.length && !adds.length && !prep.length && nova == null};
 }
 
@@ -113,9 +114,13 @@ function profileColor(ev, p, person){
   return nutColor(ev, p);
 }
 function nutColor(ev, p){
-  const n = ev.nutr; if (!n) return null;
+  const n = ev.nutr;
   const step = (v, a) => v == null ? null : v <= a[0] ? 0 : v <= a[1] ? 1 : v <= a[2] ? 2 : 3;
-  if (p === 'ceto') return step(n.carbs, [5,10,20]);
+  if (p === 'ceto'){
+    if (n && n.carbs != null) return step(n.carbs, [5,10,20]);
+    return ev.foods && ev.foods.length ? [0,2,3][carbClass(ev)] : null;
+  }
+  if (!n) return null;
   return null;
 }
 function personVerdict(ev, person){
@@ -200,6 +205,8 @@ function renderResult(ev){
   if (det.length) h += `<details open><summary>${T('Pourquoi ce résultat')}</summary><ul class="why">${det.join('')}</ul></details>`;
 
   if (ev.questions.length) h += `<details ${ev.source === 'plat' ? 'open' : ''}><summary>${T('Questions à poser')}</summary><ul class="qs">${ev.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></details>`;
+  if (!ev.empty) h += `<button class="btn alt" id="keep">${LANG === 'en' ? 'Keep in the basket' : 'Garder dans le panier'}</button>`;
+  if (!ev.empty && !h.includes('id="add-day"')) h += `<button class="btn alt" id="ate">${LANG === 'en' ? 'I ate this' : "J'ai mangé ça"}</button>`;
   if (window.EXT) h += EXT.foodBlock(ev);
   h += feedbackLink(ev);
   h += `<p class="source">${esc(SOURCE)}</p>`;
@@ -222,10 +229,16 @@ $('#result-body').addEventListener('click', e => {
     savePeople(); const y = $('#result').scrollTop; renderResult(lastEv); $('#result').scrollTop = y; renderSearch();
     return;
   }
+  if (e.target.closest('#keep')){
+    basketAdd(lastEv); const b = e.target.closest('#keep'); b.textContent = LANG === 'en' ? 'In the basket' : 'Dans le panier'; b.disabled = true; return;
+  }
+  if (e.target.closest('#ate')){
+    addToDay(dayItem(lastEv)); const b = e.target.closest('#ate'); b.textContent = LANG === 'en' ? 'Added to my day' : 'Ajouté à ma journée'; b.disabled = true; return;
+  }
   if (e.target.closest('#add-day')){
     const g = parseFloat(String($('#portion').value).replace(',', '.')); const n = lastEv.nutr;
     if (!(g > 0)) return;
-    addToDay({t: lastEv.title, g, kcal: n.kcal != null ? n.kcal * g / 100 : null, carbs: n.carbs != null ? n.carbs * g / 100 : null});
+    addToDay(dayItem(lastEv, {g, kcal: n.kcal != null ? n.kcal * g / 100 : null, carbs: n.carbs != null ? n.carbs * g / 100 : null}));
     e.target.textContent = T('Ajouté à votre journée');
   }
 });
@@ -235,17 +248,102 @@ function mesuresHTML(){
   <table class="nt mes"><tr><th>${T('Aliment')}</th><th>${T('1 verre')}</th><th>${T('Portion habituelle')}</th></tr>${MESURES.map(r => `<tr><td>${esc(r[0])}</td><td>≈ ${r[1]} g</td><td>${esc(r[3])}${r[2] ? ` <small>≈ ${r[2]} g</small>` : ''}</td></tr>`).join('')}</table>
   <table class="nt mes"><tr><th>${T('À la main')}</th><th></th></tr>${MESURES_MAIN.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`;
 }
-/* ---------- Ma journée (Corps healthy, Diabète) ---------- */
+/* ---------- Ma journée : bilan doux pour tous les profils ---------- */
+const LL = (f, e) => LANG === 'en' ? e : f;
 const today = () => new Date().toISOString().slice(0, 10);
 function getDay(){ const j = store.get('journee', null); return j && j.date === today() ? j : {date: today(), items: []}; }
 function addToDay(item){ const j = getDay(); j.items.push(item); store.set('journee', j); renderDay(); }
+/* Glucides estimés par familles d'aliments quand l'étiquette ne les donne pas : 0 peu, 1 moyen, 2 riche */
+function carbClass(ev){
+  const n = ev.nutr;
+  if (n && n.carbs != null) return n.carbs > 20 ? 2 : n.carbs > 10 ? 1 : 0;
+  let c = 0;
+  (ev.foods || []).forEach(f => {
+    if (/levure|bicarbonate|germe|extrait/i.test(f.id)) return;
+    if (['Céréales','Légumineuses','Sucré'].includes(f.gid) || ['Pomme de terre','Patate douce'].includes(f.id)) c = 2;
+    else if (f.gid === 'Fruits') c = Math.max(c, 1);
+  });
+  return c;
+}
+function histLevel(ev){
+  const m = me(), hp = m.profiles.filter(p => PROFILES[p].kind === 'hist');
+  return hp.length ? Math.max(...hp.map(p => profileColor(ev, p, m))) : histFor(ev, m).hl;
+}
+function dayItem(ev, extra){
+  return Object.assign({t: ev.title, h: ev.empty ? null : histLevel(ev), cc: carbClass(ev), q: ev.q, at: Date.now()}, extra || {});
+}
+function pickFoods(filter, n){
+  const seed = [...today()].reduce((s, ch) => s * 31 + ch.charCodeAt(0) >>> 0, 7);
+  return FOODS.filter(filter).map((f, i) => ({f, k: (seed ^ (i * 2654435761)) >>> 0})).sort((a, b) => a.k - b.k).slice(0, n).map(x => x.f.n);
+}
 function renderDay(){
-  const m = me(), j = getDay();
-  if (!m.profiles.some(p => p === 'healthy' || p === 'diabete') && !j.items.length){ $('#day').innerHTML = ''; return; }
-  const sum = k => j.items.reduce((s, x) => s + (x[k] || 0), 0);
-  $('#day').innerHTML = `<h3>${T('Ma journée')}</h3>` + (j.items.length
-    ? `<p class="daysum"><b>${esc(fmt(sum('kcal')))}</b> kcal · <b>${esc(fmt(sum('carbs')))}</b> ${T('g de glucides')}</p><ul class="dayl">${j.items.map(x => `<li><span>${esc(x.t)}</span><small>${esc(fmt(x.g))} g · ${esc(fmt(x.kcal) ?? '?')} kcal · ${esc(fmt(x.carbs) ?? '?')} ${T('g glucides')}</small></li>`).join('')}</ul><button class="link" id="day-reset">${T('Remettre à zéro')}</button>`
-    : `<p class="muted">${T('Ajoutez un produit depuis sa fiche pour suivre vos repères du jour, simplement pour savoir.')}</p>`);
+  const m = me(), j = getDay(), has = p => m.profiles.includes(p);
+  if (!j.items.length){
+    $('#day').innerHTML = `<h3>${T('Ma journée')}</h3><p class="muted">${LL("Après une analyse, touchez « J'ai mangé ça » : l'appli fait le bilan doux de votre journée et vous suggère un repas suivant adapté. Simplement pour savoir, sans calcul.","After an analysis, tap “I ate this”: the app gives a gentle summary of your day and suggests a fitting next meal. Just to know, no counting.")}</p>`;
+    return;
+  }
+  const items = j.items, last = items[items.length - 1];
+  const hist = m.profiles.some(p => PROFILES[p].kind === 'hist');
+  let h = `<h3>${T('Ma journée')}</h3><ul class="dayl">${items.map(x => `<li>${dot(x.h == null ? null : x.h)} <span>${esc(x.t)}</span>${x.kcal != null ? `<small>${esc(fmt(x.g))} g · ${esc(fmt(x.kcal) ?? '?')} kcal · ${esc(fmt(x.carbs) ?? '?')} ${T('g glucides')}</small>` : ''}</li>`).join('')}</ul>`;
+
+  /* Histamine : charge de la journée, par niveaux (pas de milligrammes) */
+  let needHist = false;
+  if (hist){
+    const load = items.reduce((s, x) => s + (x.h || 0), 0);
+    const c = load <= 1 ? 0 : load <= 3 ? 1 : load <= 5 ? 2 : 3;
+    const words = [LL('Légère','Light'), LL('Modérée','Moderate'), LL('Bien remplie','Quite full'), LL('Chargée','Heavy')];
+    h += gauge(LL('Charge histamine du jour','Today’s histamine load'), c, words[c], LL("Estimation par niveaux SIGHI, repas après repas. Pas un dosage : un repère.","Estimated from SIGHI levels, meal by meal. Not a measurement: a guide."));
+    needHist = c >= 2 || (last.h || 0) >= 2;
+  }
+  /* Glucides : cétogène et diabète */
+  const rich = items.filter(x => x.cc === 2).length;
+  let needCarb = false;
+  if (has('ceto')){
+    const c = rich === 0 ? 0 : rich === 1 ? 2 : 3;
+    h += gauge(LL('Glucides du jour (cétogène)','Today’s carbs (keto)'), c, rich === 0 ? LL('Dans vos repères','Within your range') : LL('{n} repas riche(s) en glucides','{n} carb-rich meal(s)').replace('{n}', rich), LL("Estimation par familles d'aliments, ou d'après l'étiquette quand elle est connue.","Estimated from food families, or from the label when known."));
+    needCarb = last.cc === 2;
+  }
+  if (has('diabete')){
+    const sumC = items.reduce((s, x) => s + (x.carbs || 0), 0);
+    h += `<div class="soft">${rich ? LL('{n} repas riche(s) en glucides aujourd’hui.','{n} carb-rich meal(s) today.').replace('{n}', rich) : LL('Pas de repas riche en glucides repéré aujourd’hui.','No carb-rich meal spotted today.')}${sumC ? ' ' + LL('Glucides notés : ','Carbs logged: ') + esc(fmt(sumC)) + ' g.' : ''} ${LL('Simple repère : suivez les conseils de votre équipe soignante.','Just a guide: follow your care team’s advice.')}</div>`;
+    needCarb = needCarb || last.cc === 2;
+  }
+  /* Corps healthy : qualité et calories si notées */
+  let needQual = false;
+  if (has('healthy')){
+    const qs = items.filter(x => x.q != null).map(x => x.q);
+    const kc = items.reduce((s, x) => s + (x.kcal || 0), 0);
+    if (qs.length){
+      const avg = Math.round(qs.reduce((a, b) => a + b, 0) / qs.length);
+      h += gauge(LL('Qualité de la journée','Quality of the day'), avg, QUAL_WORDS[avg], kc ? LL('Calories notées : ','Calories logged: ') + fmt(kc) + ' kcal' : '');
+    }
+    needQual = (last.q || 0) >= 2;
+  }
+
+  /* Repas suivant : suggestions sans injonction */
+  if (needHist || needCarb || needQual){
+    const ceto = has('ceto');
+    const P = f => !/P/.test(f.t);
+    const lowH = f => !needHist || f.l === 0;
+    const notStarch = f => !['Pomme de terre','Patate douce'].includes(f.id);
+    const veg = pickFoods(f => f.gid === 'Légumes' && lowH(f) && (!needCarb || notStarch(f)), 4);
+    const prot = pickFoods(f => ['Viandes','Œufs et laitages','Poissons'].includes(f.gid) && lowH(f) && P(f) && !/C|F/.test(f.t), 3);
+    const starch = needCarb ? [] : pickFoods(f => (f.gid === 'Céréales' || ['Pomme de terre','Patate douce'].includes(f.id)) && lowH(f) && !/levure|bicarbonate|germe|extrait/i.test(f.id), 2);
+    const why = [];
+    if (needHist) why.push(LL("Votre journée est déjà bien remplie en histamine : un repas plus doux aidera à rééquilibrer, sans culpabilité.","Your day is already quite full of histamine: a gentler meal will help rebalance, no guilt."));
+    if (needCarb) why.push(ceto ? LL("Le dernier repas était riche en glucides : le suivant peut revenir vers vos repères cétogènes.","Your last meal was carb-rich: the next one can go back to your keto range.") : LL("Le dernier repas était riche en glucides : un repas suivant plus léger en glucides peut aider.","Your last meal was carb-rich: a lighter-carb next meal can help."));
+    if (needQual) why.push(LL("Un repas simple, peu transformé, équilibrera la journée.","A simple, little-processed meal will balance the day."));
+    h += `<div class="nuance"><b>${LL('Pour le repas suivant','For your next meal')}</b><p>${why.map(esc).join(' ')}</p>
+      ${veg.length ? `<p><b>${LL('Légumes','Vegetables')} :</b> ${esc(veg.join(', '))}</p>` : ''}
+      ${prot.length ? `<p><b>${LL('Protéines','Protein')} :</b> ${esc(prot.join(', '))}${needHist ? ' ' + LL('(viande ou poisson très frais, du jour)','(very fresh meat or fish, same day)') : ''}</p>` : ''}
+      ${starch.length ? `<p><b>${LL('Accompagnement','Side')} :</b> ${esc(starch.join(', '))}</p>` : ''}
+      ${ceto && needCarb ? `<p>${LL('Avec une bonne matière grasse : huile d’olive, beurre.','With a good fat: olive oil, butter.')}</p>` : ''}
+      <p class="muted" style="font-size:13px">${LL('Des idées, pas des règles : chaque personne réagit différemment.','Ideas, not rules: everyone reacts differently.')}</p></div>`;
+  } else if (hist || has('ceto') || has('diabete') || has('healthy')){
+    h += `<p class="muted">${LL('Rien de particulier à rééquilibrer pour le moment.','Nothing in particular to rebalance for now.')}</p>`;
+  }
+  h += `<button class="link" id="day-reset">${T('Remettre à zéro')}</button>`;
+  $('#day').innerHTML = h;
 }
 $('#day').addEventListener('click', e => { if (e.target.id === 'day-reset'){ store.set('journee', {date: today(), items: []}); renderDay(); } });
 $('#result-close').addEventListener('click', () => { $('#result').hidden = true; document.body.classList.remove('sheet-open'); });
@@ -351,7 +449,10 @@ $('#ing-photo').addEventListener('change', async e => {
 function analyseIngredients(){
   const text = $('#ing-text').value; if (!text.trim()) return;
   if (window.EXT && EXT.u !== 'a') return EXT.analyseText(text);
-  renderResult(evaluate({title: T("Liste d'ingrédients"), subtitle: T('Analyse du texte'), text, addNums: additivesFromText(text), source: 'texte'}));
+  let t = norm(text), extra = [];
+  for (const x of DKW){ if (x.re.test(t)){ extra.push(x.d.i); t = t.replace(x.re, ' '); } }
+  const short = text.trim().replace(/\s+/g, ' ');
+  renderResult(evaluate({title: short.length > 48 ? short.slice(0, 46) + '…' : short, subtitle: T('Analyse du texte'), text: text + (extra.length ? ', ' + extra.join(', ') : ''), addNums: additivesFromText(text), source: 'texte'}));
 }
 $('#ing-go').addEventListener('click', analyseIngredients);
 
@@ -417,11 +518,80 @@ $('#food-list').addEventListener('click', e => {
   renderResult(evaluate({title: f.n, subtitle: f.g + T(' · aliment brut'), rawFood: f, source: 'aliment'}));
 });
 
+
+/* ---------- Panier de la tablée ---------- */
+const BL = (f, e) => LANG === 'en' ? e : f;
+let basket = store.get('panier', []);
+const saveBasket = () => store.set('panier', basket);
+const FAM = {leg: BL('Légume','Vegetable'), prot: BL('Protéine','Protein'), fec: BL('Féculent','Starch'), fruit: BL('Fruit','Fruit'), autre: BL('Autre','Other')};
+function family(ev){
+  const c = (ev.cats || []).join(' ');
+  if (/en:(meats|fishes|seafood|eggs|poultry|hams|cheeses)/.test(c)) return 'prot';
+  if (/en:(pastas|rices|breads|cereals-and-potatoes|cereal-grains|potatoes|flours)/.test(c)) return 'fec';
+  if (/en:(fresh-vegetables|vegetables|frozen-vegetables)/.test(c)) return 'leg';
+  if (/en:(fruits|fresh-fruits)/.test(c)) return 'fruit';
+  const f = (ev.foods || [])[0]; if (!f) return 'autre';
+  if (['Pomme de terre','Patate douce'].includes(f.id) || f.gid === 'Céréales') return 'fec';
+  if (f.gid === 'Légumes') return 'leg';
+  if (['Viandes','Poissons','Œufs et laitages','Légumineuses'].includes(f.gid)) return 'prot';
+  if (f.gid === 'Fruits') return 'fruit';
+  return 'autre';
+}
+function basketAdd(ev){
+  const args = Object.assign({}, ev.args); delete args.img;
+  basket.push({id: 'b' + Date.now() + Math.random().toString(36).slice(2, 5), t: ev.title, fam: family(ev), bio: !!ev.bio, args});
+  saveBasket(); renderBasket();
+}
+function basketAddText(text){
+  text.split(/\n|,|;/).map(s => s.trim()).filter(s => s.length > 1).forEach(line => {
+    const bio = /\b(bio|organic)\b/i.test(line), clean = line.replace(/\b(bio|organic)\b/ig, '').trim();
+    const foods = findFoods(clean);
+    const ev = foods.length === 1 ? evaluate({title: clean, rawFood: foods[0], source: 'aliment', bio}) : evaluate({title: clean, text: clean, source: 'texte', bio});
+    basketAdd(ev);
+  });
+}
+function renderBasket(){
+  const box = $('#panier'); if (!box) return;
+  let h = `<h3>${BL('Mon panier','My basket')}</h3><p class="muted" style="font-size:14px">${BL("Scannez en rayon puis « Garder dans le panier », ajoutez depuis l'onglet Aliments, ou écrivez et dictez ici. Le panier dit pour qui vous avez de quoi faire un repas.","Scan in the shop then “Keep in the basket”, add from the Foods tab, or type and dictate here. The basket shows who you can make a meal for.")}</p>
+    <div class="row"><textarea id="basket-text" style="min-height:70px" placeholder="${BL('Ex. : courgettes bio, poulet, riz','E.g. organic courgettes, chicken, rice')}"></textarea><button class="mic" id="basket-mic" aria-label="${BL('Dicter','Dictate')}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+    <button class="btn alt" id="basket-go">${BL('Ajouter au panier','Add to basket')}</button>`;
+  if (!basket.length){ box.innerHTML = h + `<div class="soft">${BL("Votre panier est vide pour l'instant.",'Your basket is empty for now.')}</div>`; return; }
+  const evs = basket.map(it => ({it, ev: evaluate(it.args)}));
+  h += `<ul class="table-list">` + evs.map(({it, ev}) => `<li style="display:block"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(it.t)}</b><button class="link" data-bdel="${it.id}">${BL('Retirer','Remove')}</button></div>
+    <div class="tags"><em>${FAM[it.fam]}</em> <button class="link tol" data-bbio="${it.id}">${it.bio ? BL('Bio ✓','Organic ✓') : BL('Non bio','Not organic')}</button></div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px">${people.map(p => `<span style="display:inline-flex;gap:6px;align-items:center;font-size:14px">${dot(personVerdict(ev, p).worst)}${esc(p.name)}</span>`).join('')}</div></li>`).join('') + `</ul>`;
+  /* Bilan : de quoi faire un repas, personne par personne */
+  h += `<h3>${BL('De quoi faire un repas ?','Enough for a meal?')}</h3><ul class="table-list">` + people.map(p => {
+    const ok = {}; evs.forEach(({it, ev}) => { const w = personVerdict(ev, p).worst; if (w == null || w <= 1) ok[it.fam] = true; });
+    const meal = ok.prot && ok.leg;
+    const miss = ['prot','leg','fec'].filter(f => !ok[f]).map(f => FAM[f].toLowerCase());
+    const prof = p.profiles.map(x => PROFILES[x].n).join(', ');
+    return `<li>${dot(meal ? 0 : ok.prot || ok.leg ? 1 : 3)}<div><b>${esc(p.name)}</b>${prof ? ` <small style="display:inline">· ${esc(prof)}</small>` : ''}<p class="muted" style="margin:2px 0 0;font-size:14px">${meal ? BL('De quoi faire un repas','Enough for a meal') + (ok.fec ? '' : BL(' (sans féculent adapté)',' (no suitable starch)')) : BL('Il manque : ','Missing: ') + esc(miss.join(', '))}</p></div></li>`;
+  }).join('') + `</ul><p class="source">${BL("Estimation par familles d'aliments, d'après les produits gardés et les profils de chacun. Un produit convient s'il est vert ou jaune pour la personne.","Estimated from food families, the kept products and each person's profiles. A product suits someone if it is green or yellow for them.")}</p>
+    <button class="link" id="basket-clear">${BL('Vider le panier','Empty the basket')}</button>`;
+  box.innerHTML = h;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('#panier button'); if (!b) return;
+  if (b.id === 'basket-go'){ const v = $('#basket-text').value; if (v.trim()) basketAddText(v); return; }
+  if (b.id === 'basket-clear'){ basket = []; saveBasket(); renderBasket(); return; }
+  if (b.id === 'basket-mic'){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
+    const r = new SR(); r.lang = LANG === 'en' ? 'en-GB' : 'fr-FR'; b.classList.add('on');
+    r.onresult = ev => { const t = $('#basket-text'); t.value = (t.value ? t.value + ', ' : '') + ev.results[0][0].transcript; };
+    r.onend = () => b.classList.remove('on'); try { r.start(); } catch(err){ b.classList.remove('on'); }
+    return;
+  }
+  if (b.dataset.bdel){ basket = basket.filter(x => x.id !== b.dataset.bdel); saveBasket(); renderBasket(); return; }
+  if (b.dataset.bbio){ const it = basket.find(x => x.id === b.dataset.bbio); if (it){ it.bio = !it.bio; it.args.bio = it.bio; saveBasket(); renderBasket(); } }
+});
+
 /* ---------- Tablée ---------- */
 function profileChecks(name, sel){
   return Object.entries(PROFILES).map(([k, p]) => `<label class="check"><input type="checkbox" name="${name}" value="${k}" ${sel.includes(k) ? 'checked' : ''}><span><b>${esc(p.n)}</b><small>${esc(p.d)}</small></span></label>`).join('');
 }
 function renderPeople(){
+  setTimeout(renderBasket);
   $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div>${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</li>`).join('');
 }
 $('#people').addEventListener('click', e => {

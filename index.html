@@ -153,6 +153,7 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
 .upill{display:inline-block;border-radius:12px;padding:2px 10px;font-size:13px;font-weight:700;color:#121a16}
 .xf{margin:10px 0 4px}.xf .chip[aria-pressed=true]{background:var(--ub);border-color:var(--ub)}
 #xl li button{gap:10px}#xl li button span{display:flex;flex-direction:column}#xl small{font-size:13px}
+.dayl li{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.dayl .dot{display:inline-block}
 .fiche dt{font-size:13px;color:var(--muted);margin-top:12px}.fiche dd{margin:2px 0 0}
 .btn.react{border:2px solid var(--rouge);background:#fff;color:#9c3b2c}
 @media (prefers-reduced-motion:reduce){header,nav{transition:none}}
@@ -204,6 +205,7 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
   <h2>Ma tablée</h2>
   <p class="lead">Ajoutez les personnes avec qui vous faites les courses ou partagez le repas. Chaque scan donne alors une réponse pour chacun.</p>
   <ul id="people"></ul>
+  <div id="panier"></div>
   <p id="me-msg" class="muted" aria-live="polite"></p>
   <details><summary>Mon profil</summary>
     <form id="me-form"><input type="text" id="me-name" aria-label="Votre prénom"><div id="me-checks"></div><button class="btn">Enregistrer</button></form>

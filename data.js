@@ -100,7 +100,7 @@ window.FOODS = [
   {n:"Avoine", k:["farine d avoine","avoine","flocons d avoine"], l:0, sg:0, t:"", g:"Céréales"},
   {n:"Millet, quinoa", k:["millet","quinoa"], l:0, sg:0, t:"", g:"Céréales"},
   {n:"Maïs", u:1, k:["amidon de mais","farine de mais","mais doux","polenta"], l:0, sg:0, t:"", g:"Céréales"},
-  {n:"Blé, pâtes", u:1, k:["farine de ble","ble","pates","semoule","farine"], l:1, sg:1, t:"", g:"Céréales"},
+  {n:"Blé, pâtes", u:1, k:["farine de ble","ble","pates","semoule","farine","pain","baguette","pain de mie","biscotte","couscous"], l:1, sg:1, t:"", g:"Céréales"},
   {n:"Sarrasin", u:1, k:["farine de sarrasin","sarrasin","ble noir","galette de sarrasin"], l:2, sg:2, t:"", g:"Céréales", note:"La SIGHI signale des données incomplètes ; les galettes bretonnes sont concernées."},
   {n:"Germe de blé", k:["germe de ble"], l:2, sg:2, t:"AL", g:"Céréales"},
   {n:"Levure de boulanger", k:["levure"], l:0, sg:0, t:"", g:"Céréales"},
