@@ -209,6 +209,9 @@ const PROF_EN = {
   ceto: ["Ketogenic","Carbohydrates per 100 g."],
   healthy: ["Healthy body","Calories, sugars, fat and fibre, simply to know. No targets, no pressure."],
   diabete: ["Diabetes","Carbohydrates per portion, clearly. No dose calculation: follow your care team's advice."],
+  fer: ["Iron deficiency","Haem or non-haem iron, and what helps or hinders absorption. Just a guide: follow your doctor’s advice."],
+  anti: ["Anti-inflammatory eating","What supports (omega-3, vegetables, colourful fruit, pulses, olive oil) and what to limit (sugars, processed meat, ultra-processed)."],
+  cycle: ["Menstrual cycle","Gentle guides by cycle phase, and your own observations. Nothing medical."],
   tsa: ["Autism, sensory needs","Safe foods, liked or refused textures. No judgement: everyone at their own pace."],
   libre: ["No restrictions","Only the quality gauge is shown."]
 };

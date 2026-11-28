@@ -116,6 +116,7 @@ function profileColor(ev, p, person){
 function nutColor(ev, p){
   const n = ev.nutr;
   const step = (v, a) => v == null ? null : v <= a[0] ? 0 : v <= a[1] ? 1 : v <= a[2] ? 2 : 3;
+  if (p === 'anti') return antiScore(ev).c;
   if (p === 'ceto'){
     if (n && n.carbs != null) return step(n.carbs, [5,10,20]);
     return ev.foods && ev.foods.length ? [0,2,3][carbClass(ev)] : null;
@@ -124,7 +125,7 @@ function nutColor(ev, p){
   return null;
 }
 function personVerdict(ev, person){
-  const lines = person.profiles.filter(p => !['info','sens'].includes(PROFILES[p].kind)).map(p => ({p, c: profileColor(ev, p, person)}));
+  const lines = person.profiles.filter(p => !['info','sens','fer','cycle'].includes(PROFILES[p].kind)).map(p => ({p, c: profileColor(ev, p, person)}));
   if (ev.q != null) lines.push({p:'qualite', c: ev.q});
   const known = lines.filter(l => l.c != null);
   const worst = known.length ? Math.max(...known.map(l => l.c)) : null;
@@ -234,6 +235,208 @@ document.addEventListener('click', e => {
   savePeople(); $('#result').hidden = true; document.body.classList.remove('sheet-open'); renderPeople();
 });
 
+
+/* ---------- Fer : héminique, non héminique, vitamine C et freins ---------- */
+const FL = (f, e) => LANG === 'en' ? e : f;
+const IRON = {
+  heme: ['bœuf','veau','agneau','mouton','viande rouge','steak','boudin noir','foie','rognon','canard','cheval','gibier','moule','moules','palourde','huître','sardine','thon','maquereau','poulet','dinde','porc','jambon','saumon','beef','lamb','liver','black pudding','duck','mussel','chicken','turkey','pork'],
+  rich: ['lentille','lentilles','pois chiche','pois chiches','haricot rouge','haricots rouges','haricot blanc','haricots blancs','tofu','soja','épinard','épinards','blette','blettes','persil','quinoa','flocons d’avoine','avoine','graines de courge','pépins de courge','graines de chanvre','graines de lin','graines de tournesol','graines de chia','chia','sarrasin','millet','amarante','son de blé','céréales complètes','pain complet','fève','fèves','pois cassés','noix de cajou','cajou','pistache','pistaches','abricot sec','abricots secs','figue sèche','figues sèches','pruneau','pruneaux','raisins secs','spiruline','hemp seeds','flaxseed','sunflower seeds','buckwheat','millet','dried apricot','prunes','raisins','sésame','amande','amandes','chocolat noir','cacao','lentil','chickpea','beans','spinach','parsley','oats','pumpkin seeds'],
+  vitc: ['poivron','kiwi','orange','citron','pamplemousse','fraise','fraises','brocoli','chou','choux','persil','cassis','tomate','pepper','lemon','strawberry','broccoli','cabbage'],
+  brake: ['thé','café','lait','fromage','yaourt','tea','coffee','milk','cheese','yogurt']
+};
+function ironBlock(ev, m){
+  if (ev.empty || !m.profiles.includes('fer')) return '';
+  const t = norm(ev.title + ' ' + (ev.text || '') + ' ' + (ev.foods || []).map(f => f.id).join(' '));
+  const find = list => { const f = [...new Set(list.filter(w => t.includes(' ' + norm(w).trim() + ' ')))]; return f.filter(w => !f.some(o => o !== w && norm(o).includes(' ' + norm(w).trim()))); };
+  const heme = find(IRON.heme), rich = find(IRON.rich), vitc = find(IRON.vitc), brake = find(IRON.brake);
+  const hist = m.profiles.some(p => PROFILES[p].kind === 'hist');
+  const ideas = hist ? FL('brocoli, chou, persil frais ou pomme de terre, selon votre tolérance','broccoli, cabbage, fresh parsley or potato, as tolerated') : FL('poivron, kiwi, agrumes, brocoli ou persil frais','pepper, kiwi, citrus, broccoli or fresh parsley');
+  const lines = [];
+  if (ev.nutr && ev.nutr.iron != null) lines.push(`<p><b>${FL('Fer','Iron')} :</b> ${esc(fmt(ev.nutr.iron * 1000))} mg / 100 g</p>`);
+  if (heme.length) lines.push(`<p><b>${FL('Fer héminique','Haem iron')}</b> (${esc(heme.join(', '))}) : ${FL('le mieux absorbé par le corps.','the best absorbed by the body.')}</p>`);
+  if (rich.length) lines.push(`<p><b>${FL('Fer non héminique','Non-haem iron')}</b> (${esc(rich.join(', '))}) : ${FL('moins bien absorbé seul. Une source de vitamine C au même repas l’aide : ','less well absorbed on its own. Vitamin C in the same meal helps: ')}${vitc.length ? FL('déjà présente ici (','already here (') + esc(vitc.join(', ')) + ') ✓' : esc(ideas) + '.'}</p>`);
+  if (brake.length) lines.push(`<p><b>${FL('Freine l’absorption au même repas','Hinders absorption in the same meal')}</b> : ${esc(brake.join(', '))}. ${FL('Mieux vaut les prendre à distance, une à deux heures avant ou après.','Better taken apart, one to two hours before or after.')}</p>`);
+  if (!lines.length) lines.push(`<p class="muted">${FL('Pas de source de fer notable repérée.','No notable iron source spotted.')}</p>`);
+  return `<h3>${FL('Fer','Iron')}</h3><div class="soft">${lines.join('')}<p class="muted" style="font-size:13px;margin:6px 0 0">${FL('Simple repère, par l’alimentation brute. Le diagnostic relève de votre médecin.','Just a guide, through plain whole food. Diagnosis is for your doctor.')}</p></div>`;
+}
+/* ---------- Mercure dans les poissons (ANSES) ---------- */
+const MERCURY = ['thon','espadon','marlin','requin','siki','lamproie','lotte','dorade','brochet','tuna','swordfish','shark','monkfish','pike'];
+function mercuryBlock(ev){
+  if (ev.empty) return '';
+  const t = norm(ev.title + ' ' + (ev.text || '') + ' ' + (ev.foods || []).map(f => f.id).join(' '));
+  const hit = [...new Set(MERCURY.filter(w => t.includes(' ' + w + ' ')))];
+  if (!hit.length) return '';
+  return `<h3>${FL('Mercure','Mercury')}</h3><div class="soft"><p>${FL('Poisson prédateur','Predatory fish')} (${esc(hit.join(', '))}) : ${FL('il accumule davantage de méthylmercure. L’ANSES conseille de varier les espèces et les lieux de pêche, et deux portions de poisson par semaine dont un poisson gras (saumon, sardine, maquereau, hareng).','it builds up more methylmercury. ANSES advises varying species and fishing areas, and two portions of fish a week including one oily fish (salmon, sardine, mackerel, herring).')}</p><p>${FL('Femmes enceintes ou allaitantes, enfants de moins de 3 ans : prudence renforcée, demandez conseil à votre médecin.','Pregnant or breastfeeding women, children under 3: extra caution, ask your doctor.')}</p><p class="muted" style="font-size:13px;margin:6px 0 0">Source : ANSES, méthylmercure et consommation de poissons.</p></div>`;
+}
+
+
+/* ---------- Cycle menstruel : repères fiables et observations personnelles ---------- */
+const CL = (f, e) => LANG === 'en' ? e : f;
+const PHASES = {
+  regles: [CL('Règles','Period')], folliculaire: [CL('Après les règles','After the period')],
+  ovulation: [CL('Autour de l’ovulation','Around ovulation')], premenstruelle: [CL('Avant les règles','Before the period')]
+};
+const hasCycle = p => (p.profiles || []).includes('cycle');
+function cyclePhase(p){
+  const c = p.cycle || {}; if (c.manual && PHASES[c.manual]) return {k: c.manual, day: null};
+  if (!c.start) return null;
+  const L = Math.max(20, Math.min(45, +c.len || 28)), dur = Math.max(2, Math.min(10, +c.dur || 5));
+  const days = Math.floor((Date.now() - new Date(c.start + 'T00:00:00').getTime()) / 864e5);
+  if (days < 0) return null;
+  const day = days % L + 1;
+  const k = day <= dur ? 'regles' : day > L - 7 ? 'premenstruelle' : (day >= L - 16 && day <= L - 12) ? 'ovulation' : 'folliculaire';
+  return {k, day};
+}
+function cycleTips(k, hist){
+  const t = [];
+  if (k === 'regles'){
+    t.push(CL('Les règles font perdre du fer : c’est le moment de privilégier les aliments riches en fer, avec de la vitamine C au même repas.','Periods mean iron loss: a good time for iron-rich foods, with vitamin C in the same meal.'));
+    t.push(CL('Piste à essayer : quelques petites études suggèrent que les dattes ou les figues sèches pourraient adoucir les douleurs. Pas encore une preuve.','Something to try: a few small studies suggest dates or dried figs may ease cramps. Not proof yet.'));
+  }
+  if (k === 'premenstruelle'){
+    t.push(CL('Avant les règles, modérer le sel, le café et l’alcool aide souvent contre les symptômes prémenstruels.','Before the period, easing off salt, coffee and alcohol often helps with premenstrual symptoms.'));
+    t.push(CL('Le calcium (laitages, sardines, amandes, eaux riches en calcium) a montré un intérêt contre certains symptômes prémenstruels.','Calcium (dairy, sardines, almonds, calcium-rich waters) has shown benefit for some premenstrual symptoms.'));
+  }
+  if (hist && (k === 'ovulation' || k === 'premenstruelle')) t.push(CL('Avec un profil histamine : certaines femmes signalent plus de réactions ces jours-là. Un peu plus de vigilance peut aider.','With a histamine profile: some women report more reactions on these days. A little extra care can help.'));
+  if (k === 'folliculaire') t.push(CL('Phase souvent plus confortable : rien de particulier à surveiller.','Often a more comfortable phase: nothing special to watch.'));
+  return t;
+}
+function cycleCard(){
+  const m = me(); if (!hasCycle(m)) return '';
+  const ph = cyclePhase(m);
+  if (!ph) return `<div class="soft"><b>${CL('Cycle','Cycle')}</b> · ${CL('Indiquez la date de vos dernières règles dans la Tablée (bouton « Cycle ») pour des repères selon la phase.','Enter the date of your last period in the Table tab (“Cycle” button) for phase-based guides.')}</div>`;
+  const hist = m.profiles.some(p => PROFILES[p].kind === 'hist');
+  const obs = ((m.cycle || {}).obs || {})[ph.k];
+  return `<div class="soft"><b>${CL('Phase estimée : ','Estimated phase: ')}${esc(PHASES[ph.k][0])}${ph.day ? ' · ' + CL('jour ','day ') + ph.day : ''}</b>${cycleTips(ph.k, hist).map(x => `<p style="margin:6px 0 0">${esc(x)}</p>`).join('')}${obs ? `<p style="margin:6px 0 0"><b>${CL('Mon observation : ','My observation: ')}</b>${esc(obs)}</p>` : ''}</div>`;
+}
+function cycleBlock(ev, m){
+  if (ev.empty || !hasCycle(m)) return '';
+  const ph = cyclePhase(m); if (!ph) return '';
+  const t = norm(ev.title + ' ' + (ev.text || ''));
+  const notes = [];
+  const sugary = (ev.nutr && ev.nutr.sugars != null && ev.nutr.sugars > 10) || (ev.foods || []).some(f => f.gid === 'Sucré') || / sucre | chocolat | bonbon | sirop | sugar /.test(t);
+  if (ph.k === 'premenstruelle' && / cafe | coffee | alcool | vin | biere | wine | beer /.test(t)) notes.push(CL('Café ou alcool : à modérer avant les règles.','Coffee or alcohol: best eased off before the period.'));
+  if (ph.k === 'premenstruelle' && sugary) notes.push(CL('Produit sucré, en phase prémenstruelle.','Sugary product, premenstrual phase.'));
+  if (ph.k === 'regles' && (ev.foods || []).some(f => ['Viandes','Poissons','Légumineuses'].includes(f.gid))) notes.push(CL('Une bonne source de fer pendant les règles ✓','A good iron source during your period ✓'));
+  const obs = ((m.cycle || {}).obs || {})[ph.k];
+  if (obs && (sugary || notes.length)) notes.push(CL('Votre observation : ','Your observation: ') + obs);
+  if (!notes.length) return '';
+  return `<h3>${CL('Cycle','Cycle')} · ${esc(PHASES[ph.k][0])}</h3><div class="soft">${notes.map(x => `<p style="margin:4px 0">${esc(x)}</p>`).join('')}</div>`;
+}
+function cycleEditor(id){
+  const p = people.find(x => x.id === id); if (!p) return;
+  const c = p.cycle = p.cycle || {obs: {}};
+  $('#result-body').innerHTML = `<h2>${CL('Cycle : ','Cycle: ')}${esc(p.name)}</h2>
+    <p class="lead">${CL('Ces informations restent uniquement sur ce téléphone.','This information stays on this phone only.')}</p>
+    <h3>${CL('Début des dernières règles','First day of last period')}</h3><input type="date" id="cy-start" value="${esc(c.start || '')}">
+    <div class="row" style="margin-top:10px"><label style="flex:1">${CL('Durée du cycle (jours)','Cycle length (days)')}<input type="text" inputmode="numeric" id="cy-len" value="${esc(c.len || 28)}"></label><label style="flex:1">${CL('Durée des règles','Period length')}<input type="text" inputmode="numeric" id="cy-dur" value="${esc(c.dur || 5)}"></label></div>
+    <h3>${CL('Ou choisir la phase soi-même','Or choose the phase yourself')}</h3><p class="muted" style="font-size:14px">${CL('Plus juste pour les cycles irréguliers.','More accurate for irregular cycles.')}</p>
+    <select id="cy-manual" style="width:100%;min-height:46px;border-radius:14px;padding:0 12px;font:16px Nunito,sans-serif"><option value="">${CL('Calcul automatique','Automatic')}</option>${Object.keys(PHASES).map(k => `<option value="${k}" ${c.manual === k ? 'selected' : ''}>${esc(PHASES[k][0])}</option>`).join('')}</select>
+    <h3>${CL('Mes observations','My observations')}</h3><p class="muted" style="font-size:14px">${CL('Ce que vous avez remarqué sur vous. L’appli vous le rappellera au bon moment.','What you have noticed about yourself. The app will remind you at the right time.')}</p>
+    ${Object.keys(PHASES).map(k => `<label style="display:block;margin-top:8px">${esc(PHASES[k][0])}<textarea id="cy-obs-${k}" style="min-height:60px" placeholder="${k === 'premenstruelle' ? CL('Ex. : moins de sucre, migraines moins intenses','E.g. less sugar, less intense migraines') : ''}">${esc((c.obs || {})[k] || '')}</textarea></label>`).join('')}
+    <button class="btn" id="cy-save" data-pid="${esc(id)}">${CL('Enregistrer','Save')}</button>`;
+  $('#result').hidden = false; document.body.classList.add('sheet-open');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-cycle], #cy-save'); if (!b) return;
+  if (b.dataset.cycle) return cycleEditor(b.dataset.cycle);
+  const p = people.find(x => x.id === b.dataset.pid); if (!p) return;
+  const obs = {}; Object.keys(PHASES).forEach(k => { const v = $('#cy-obs-' + k).value.trim(); if (v) obs[k] = v; });
+  p.cycle = {start: $('#cy-start').value, len: +$('#cy-len').value || 28, dur: +$('#cy-dur').value || 5, manual: $('#cy-manual').value, obs};
+  savePeople(); $('#result').hidden = true; document.body.classList.remove('sheet-open'); renderPeople(); renderDay();
+});
+
+
+/* ---------- Alimentation anti-inflammatoire ---------- */
+const AL = (f, e) => LANG === 'en' ? e : f;
+const ANTI = {
+  plus: [
+    [AL('Oméga-3','Omega-3'), ['saumon','sardine','sardines','maquereau','hareng','anchois','truite','graines de lin','huile de lin','huile de colza','noix','chia','salmon','mackerel','herring','walnut','flaxseed']],
+    [AL('Huile d’olive','Olive oil'), ['huile d olive','olive oil']],
+    [AL('Fruits colorés (anthocyanes)','Colourful fruit (anthocyanins)'), ['myrtille','myrtilles','framboise','framboises','mure','mures','cassis','cerise','cerises','grenade','raisin noir','chou rouge','blueberry','raspberry','blackcurrant','cherry']],
+    [AL('Légumes','Vegetables'), ['brocoli','chou','epinard','epinards','courgette','carotte','poivron','haricot vert','salade','fenouil','betterave','broccoli','kale','courgette','carrot']],
+    [AL('Légumineuses','Pulses'), ['lentille','lentilles','pois chiche','pois chiches','haricot rouge','haricots','lentil','chickpea','beans']],
+    [AL('Céréales complètes','Whole grains'), ['complet','complete','avoine','sarrasin','quinoa','riz complet','wholegrain','oats','buckwheat']],
+    [AL('Épices et herbes','Spices and herbs'), ['curcuma','gingembre','persil','basilic','thym','romarin','origan','ail','turmeric','ginger','parsley','basil','rosemary']]
+  ],
+  minus: [
+    [AL('Sucres ajoutés','Added sugars'), ['sucre','sirop de glucose','sirop','dextrose','fructose','sugar','glucose syrup']],
+    [AL('Charcuterie','Processed meat'), ['jambon','saucisson','lardons','bacon','saucisse','chorizo','salami','ham','sausage']],
+    [AL('Friture','Fried food'), ['frit','frites','friture','chips','fried','crisps']],
+    [AL('Graisses à limiter','Fats to limit'), ['huile de palme','palme','graisse hydrogenee','hydrogenee','margarine','palm oil','hydrogenated']],
+    [AL('Sodas et alcool','Sodas and alcohol'), ['soda','cola','alcool','vin','biere','wine','beer']]
+  ]
+};
+function antiScore(ev){
+  const t = norm(ev.title + ' ' + (ev.text || '') + ' ' + (ev.foods || []).map(f => f.id).join(' '));
+  const pick = groups => groups.filter(([, w]) => w.some(x => t.includes(' ' + norm(x).trim() + ' '))).map(([n]) => n);
+  const plus = pick(ANTI.plus), minus = pick(ANTI.minus);
+  if ((ev.foods || []).some(f => f.gid === 'Sucré') && !minus.includes(ANTI.minus[0][0])) minus.push(ANTI.minus[0][0]);
+  if (ev.nutr && ev.nutr.sugars > 15 && !minus.includes(ANTI.minus[0][0])) minus.push(ANTI.minus[0][0]);
+  const upf = ev.nova === 4;
+  if (!plus.length && !minus.length && !upf && ev.empty) return {c: null, plus, minus, upf};
+  const n = minus.length + (upf ? 1 : 0);
+  const c = n >= 3 ? 3 : n === 2 ? 2 : n === 1 ? (plus.length >= 2 ? 0 : 1) : 0;
+  return {c, plus, minus, upf};
+}
+function antiBlock(ev, m){
+  if (ev.empty || !m.profiles.includes('anti')) return '';
+  const s = antiScore(ev);
+  const t = norm(ev.title + ' ' + (ev.text || ''));
+  const extra = [];
+  if (/ curcuma | turmeric /.test(t)) extra.push(AL('Curcuma : en épice, dans la cuisine. L’appli ne conseille pas de compléments alimentaires : pour le curcuma, l’ANSES a d’ailleurs signalé des hépatites liées à ces compléments.','Turmeric: as a spice, in cooking. The app does not recommend food supplements: for turmeric, ANSES has in fact reported liver problems linked to them.'));
+  if (/ spiruline | spirulina | phycocyanine /.test(t)) extra.push(AL('Phycocyanine : pigment bleu de la spiruline, étudié pour ses effets antioxydants et anti-inflammatoires, surtout en laboratoire. Les preuves chez l’humain restent limitées.','Phycocyanin: the blue pigment of spirulina, studied for antioxidant and anti-inflammatory effects, mostly in the lab. Human evidence is still limited.'));
+  return `<h3>${AL('Anti-inflammatoire','Anti-inflammatory')}</h3><div class="soft">${s.plus.length ? `<p style="margin:4px 0"><b>${AL('Soutient','Supports')} :</b> ${esc(s.plus.join(', '))}</p>` : ''}${s.minus.length || s.upf ? `<p style="margin:4px 0"><b>${AL('À limiter','To limit')} :</b> ${esc(s.minus.concat(s.upf ? [AL('ultra-transformé','ultra-processed')] : []).join(', '))}</p>` : ''}${!s.plus.length && !s.minus.length && !s.upf ? `<p class="muted" style="margin:4px 0">${AL('Rien de particulier repéré.','Nothing in particular spotted.')}</p>` : ''}${extra.map(x => `<p style="margin:6px 0 0">${esc(x)}</p>`).join('')}<p class="muted" style="font-size:13px;margin:6px 0 0">${AL('Repères inspirés de l’alimentation méditerranéenne, la mieux étudiée. Rien de médical.','Guides drawn from Mediterranean-style eating, the best studied. Nothing medical.')}</p></div>`;
+}
+
+
+/* ---------- À la place : alternatives plus douces ---------- */
+const RL = (f, e) => LANG === 'en' ? e : f;
+const FAM_GROUPS = {prot: ['Viandes','Poissons','Œufs et laitages','Légumineuses'], leg: ['Légumes'], fec: ['Céréales'], fruit: ['Fruits']};
+function swapBlock(ev, m){
+  if (ev.empty) return '';
+  const w = personVerdict(ev, m).worst; if (w == null || w < 2) return '';
+  const fam = typeof family === 'function' ? family(ev) : 'autre';
+  const groups = FAM_GROUPS[fam] || (ev.foods && ev.foods[0] ? [ev.foods[0].gid] : []);
+  const own = new Set((ev.foods || []).map(f => f.id));
+  const seed = [...(ev.title || '')].reduce((s, ch) => s * 31 + ch.charCodeAt(0) >>> 0, 7);
+  const g0 = ev.foods && ev.foods[0] ? ev.foods[0].gid : '';
+  const alts = FOODS.filter(f => groups.includes(f.gid) && !own.has(f.id) && !(fam === 'prot' && /beurre|crème|creme|lait|huile|yaourt/i.test(f.id)))
+    .map(f => ({f, v: personVerdict(evaluate({title: f.n, rawFood: f, source: 'aliment'}), m).worst}))
+    .filter(x => x.v != null && x.v <= 1)
+    .sort((x, y) => (y.f.gid === g0) - (x.f.gid === g0) || x.v - y.v || (((seed ^ x.f.id.length * 2654435761) >>> 0) - ((seed ^ y.f.id.length * 2654435761) >>> 0)))
+    .slice(0, 5);
+  const hist = m.profiles.some(p => PROFILES[p].kind === 'hist');
+  const canned = /en:canned|conserve|en:canned-foods/i.test((ev.cats || []).join(' ') + ' ' + norm(ev.title));
+  let h = `<h3>${RL('À la place','Instead')}</h3><div class="soft">`;
+  if (hist && (canned || ev.nova >= 3 || (ev.foods || []).some(f => /P|C|F/.test(f.t || '')))) h += `<p style="margin:4px 0">${RL('La version fraîche ou surgelée, cuisinée et mangée tout de suite, est souvent mieux tolérée.','The fresh or frozen version, cooked and eaten right away, is often better tolerated.')}</p>`;
+  if (alts.length) h += `<p style="margin:4px 0"><b>${RL('Aliments qui vous conviennent mieux','Foods that suit you better')} :</b></p><div class="ichips">${alts.map(x => `<button class="ichip of" data-swap="${esc(x.f.id)}">${dot(x.v)} ${esc(x.f.n)}</button>`).join('')}</div>`;
+  if (ev.code) h += `<button class="btn alt" id="swap-search" data-cats="${esc((ev.cats || []).slice(-1)[0] || '')}" data-code="${esc(ev.code)}">${RL('Chercher des produits similaires mieux adaptés','Find similar products that suit me better')}</button><div id="swap-out"></div>`;
+  if (!alts.length && !ev.code) h += `<p class="muted" style="margin:4px 0">${RL('Pas d’alternative repérée dans la table pour l’instant.','No alternative found in the table yet.')}</p>`;
+  return h + `</div>`;
+}
+async function swapSearch(btn){
+  const cat = btn.dataset.cats, out = $('#swap-out'); if (!cat){ out.innerHTML = `<p class="muted">${RL('Catégorie inconnue pour ce produit.','Unknown category for this product.')}</p>`; return; }
+  out.innerHTML = `<p class="muted">${RL('Recherche…','Searching…')}</p>`; btn.disabled = true;
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(cat)}&countries_tags=en:france&page_size=40&sort_by=popularity_key&fields=code,${OFF_FIELDS}`);
+    const j = await r.json(), m = me();
+    const res = (j.products || []).filter(p => p.code !== btn.dataset.code).map(p => {
+      const text = p.ingredients_text_fr || p.ingredients_text || '';
+      if (!text) return null;
+      const ev = evaluate({title: p.product_name_fr || p.product_name || '', text, cats: p.categories_tags || [], addNums: additivesFromTags(p.additives_tags), nova: p.nova_group ? +p.nova_group : null, bio: /organic|bio/.test((p.labels_tags || []).join(' ')), source: 'produit', code: p.code});
+      return {p, w: personVerdict(ev, m).worst};
+    }).filter(x => x && x.p.product_name !== undefined && x.w != null && x.w <= 1).sort((x, y) => x.w - y.w).slice(0, 6);
+    out.innerHTML = res.length ? `<ul class="table-list">${res.map(x => `<li><button class="link" style="text-align:left" data-swapcode="${esc(x.p.code)}">${dot(x.w)} ${esc(x.p.product_name_fr || x.p.product_name)}${x.p.brands ? ' · ' + esc(x.p.brands) : ''}</button></li>`).join('')}</ul><p class="source">${RL('D’après Open Food Facts : vérifiez toujours l’étiquette.','From Open Food Facts: always check the label.')}</p>` : `<p class="muted">${RL('Rien de mieux adapté trouvé dans cette catégorie.','Nothing better suited found in this category.')}</p>`;
+  } catch(e){ out.innerHTML = `<p class="muted">${RL('Pas de connexion pour l’instant.','No connection right now.')}</p>`; btn.disabled = false; }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-swap], #swap-search, [data-swapcode]'); if (!b) return;
+  if (b.id === 'swap-search') return swapSearch(b);
+  if (b.dataset.swapcode) return lookup(b.dataset.swapcode);
+  const f = FOODS.find(x => x.id === b.dataset.swap); if (f) renderResult(evaluate({title: f.n, subtitle: f.g + T(' · aliment brut'), rawFood: f, source: 'aliment'}));
+});
+
 /* ---------- Rendu d'un résultat ---------- */
 const COLORS = ['vert','jaune','orange','rouge'];
 function gauge(label, c, word, hint){
@@ -306,8 +509,13 @@ function renderResult(ev){
   nutProfiles.forEach(p => { const c = profileColor(ev, p, m); h += gauge(PROFILES[p].n, c, NUT_WORDS[c], PROFILES[p].d); });
   if (ev.bio != null) h += `<p class="badge ${ev.bio ? 'bio' : ''}">${ev.bio ? T('Bio') : T('Non bio')}<span>${T('Information de qualité, sans effet sur la jauge histamine.')}</span></p>`;
   h += nutritionBlock(ev, m);
+  h += swapBlock(ev, m);
   h += sensBlock(ev);
   h += tasteBlock(ev);
+  h += ironBlock(ev, m);
+  h += mercuryBlock(ev);
+  h += cycleBlock(ev, m);
+  h += antiBlock(ev, m);
 
   if (people.length > 1){
     h += `<h3>${T('À la tablée')}</h3><ul class="table-list">` + people.map(p => {
@@ -336,6 +544,7 @@ function renderResult(ev){
     if (fr.length) h += `<div class="soft"><b>✓ ${esc(LANG === 'en' ? 'In the trusted list of ' : 'Dans la liste de confiance de ')}${esc(fr.join(', '))}</b></div>`;
     h += `<button class="btn alt" id="trust">${isTrusted(ev.code) ? (LANG === 'en' ? 'My trusted product ✓' : 'Mon produit de confiance ✓') : (LANG === 'en' ? 'Add to my trusted products' : 'Ajouter à mes produits de confiance')}</button>`;
   }
+  if (!ev.empty && (ev.code || ev.source === 'aliment')) h += `<button class="btn alt" id="where" data-stores="${esc(ev.stores || '')}">${LANG === 'en' ? 'Where to find it?' : 'Où le trouver ?'}</button>`;
   if (!ev.empty) h += `<button class="btn alt" id="keep">${LANG === 'en' ? 'Keep in the basket' : 'Garder dans le panier'}</button>`;
   if (!ev.empty && !h.includes('id="add-day"')) h += `<button class="btn alt" id="ate">${LANG === 'en' ? 'I ate this' : "J'ai mangé ça"}</button>`;
   if (window.EXT) h += EXT.foodBlock(ev);
@@ -414,12 +623,12 @@ function pickFoods(filter, n){
 function renderDay(){
   const m = me(), j = getDay(), has = p => m.profiles.includes(p);
   if (!j.items.length){
-    $('#day').innerHTML = `<h3>${T('Ma journée')}</h3><p class="muted">${LL("Après une analyse, touchez « J'ai mangé ça » : l'appli fait le bilan doux de votre journée et vous suggère un repas suivant adapté. Simplement pour savoir, sans calcul.","After an analysis, tap “I ate this”: the app gives a gentle summary of your day and suggests a fitting next meal. Just to know, no counting.")}</p>`;
+    $('#day').innerHTML = `<h3>${T('Ma journée')}</h3>${cycleCard()}<p class="muted">${LL("Après une analyse, touchez « J'ai mangé ça » : l'appli fait le bilan doux de votre journée et vous suggère un repas suivant adapté. Simplement pour savoir, sans calcul.","After an analysis, tap “I ate this”: the app gives a gentle summary of your day and suggests a fitting next meal. Just to know, no counting.")}</p>`;
     return;
   }
   const items = j.items, last = items[items.length - 1];
   const hist = m.profiles.some(p => PROFILES[p].kind === 'hist');
-  let h = `<h3>${T('Ma journée')}</h3><ul class="dayl">${items.map(x => `<li>${dot(x.h == null ? null : x.h)} <span>${esc(x.t)}</span>${x.kcal != null ? `<small>${esc(fmt(x.g))} g · ${esc(fmt(x.kcal) ?? '?')} kcal · ${esc(fmt(x.carbs) ?? '?')} ${T('g glucides')}</small>` : ''}</li>`).join('')}</ul>`;
+  let h = `<h3>${T('Ma journée')}</h3>${cycleCard()}<ul class="dayl">${items.map(x => `<li>${dot(x.h == null ? null : x.h)} <span>${esc(x.t)}</span>${x.kcal != null ? `<small>${esc(fmt(x.g))} g · ${esc(fmt(x.kcal) ?? '?')} kcal · ${esc(fmt(x.carbs) ?? '?')} ${T('g glucides')}</small>` : ''}</li>`).join('')}</ul>`;
 
   /* Histamine : charge de la journée, par niveaux (pas de milligrammes) */
   let needHist = false;
@@ -484,15 +693,15 @@ $('#day').addEventListener('click', e => { if (e.target.id === 'day-reset'){ sto
 $('#result-close').addEventListener('click', () => { try { speechSynthesis.cancel(); } catch(e){} $('#result').hidden = true; document.body.classList.remove('sheet-open'); });
 
 /* ---------- Open Food Facts ---------- */
-const OFF_FIELDS = 'serving_size,serving_quantity,product_name_en,ingredients_text_en,product_name_fr,product_name,brands,ingredients_text_fr,ingredients_text,additives_tags,nova_group,labels_tags,categories_tags,nutriments,image_front_small_url';
+const OFF_FIELDS = 'stores,serving_size,serving_quantity,product_name_en,ingredients_text_en,product_name_fr,product_name,brands,ingredients_text_fr,ingredients_text,additives_tags,nova_group,labels_tags,categories_tags,nutriments,image_front_small_url';
 /* Mémoire des produits : chaque produit trouvé reste sur le téléphone, pour répondre hors ligne */
 const PCACHE = 'produits';
 function cacheProduct(code, p){
   const n = p.nutriments || {};
   const keep = {product_name: p.product_name, product_name_fr: p.product_name_fr, product_name_en: p.product_name_en, brands: p.brands,
     ingredients_text: p.ingredients_text, ingredients_text_fr: p.ingredients_text_fr, ingredients_text_en: p.ingredients_text_en,
-    additives_tags: p.additives_tags, nova_group: p.nova_group, labels_tags: p.labels_tags, categories_tags: (p.categories_tags || []).slice(0, 12), serving_quantity: p.serving_quantity,
-    nutriments: {carbohydrates_100g: n.carbohydrates_100g, sugars_100g: n.sugars_100g, fat_100g: n.fat_100g, fiber_100g: n.fiber_100g, 'energy-kcal_100g': n['energy-kcal_100g'], 'energy-kcal_serving': n['energy-kcal_serving'], carbohydrates_serving: n.carbohydrates_serving}, _t: Date.now()};
+    additives_tags: p.additives_tags, nova_group: p.nova_group, labels_tags: p.labels_tags, categories_tags: (p.categories_tags || []).slice(0, 12), serving_quantity: p.serving_quantity, stores: p.stores,
+    nutriments: {carbohydrates_100g: n.carbohydrates_100g, sugars_100g: n.sugars_100g, fat_100g: n.fat_100g, fiber_100g: n.fiber_100g, 'energy-kcal_100g': n['energy-kcal_100g'], 'energy-kcal_serving': n['energy-kcal_serving'], carbohydrates_serving: n.carbohydrates_serving, iron_100g: n.iron_100g}, _t: Date.now()};
   const all = store.get(PCACHE, {}); all[code] = keep;
   const codes = Object.keys(all); if (codes.length > 1500) codes.sort((x, y) => all[x]._t - all[y]._t).slice(0, codes.length - 1500).forEach(k => delete all[k]);
   store.set(PCACHE, all);
@@ -518,9 +727,9 @@ async function lookup(code){
     title: (LANG === 'en' ? p.product_name_en || p.product_name || p.product_name_fr : p.product_name_fr || p.product_name) || T('Produit sans nom'), subtitle: (p.brands || '') + (offline ? (LANG === 'en' ? ' · offline, from this phone’s memory' : ' · hors ligne, d’après la mémoire du téléphone') : ''), img: offline ? '' : p.image_front_small_url || '',
     text, cats: p.categories_tags || [], addNums: additivesFromTags(p.additives_tags).concat(additivesFromText(text)).filter((v,i,a) => a.indexOf(v) === i),
     nova: p.nova_group ? +p.nova_group : null, bio: /organic|bio/.test(labels),
-    code, nutr: {carbs: n.carbohydrates_100g, sugars: n.sugars_100g, fat: n.fat_100g, fiber: n.fiber_100g, kcal: n['energy-kcal_100g'], kcalServing: n['energy-kcal_serving'], carbsServing: n.carbohydrates_serving}, source: 'produit'
+    code, nutr: {carbs: n.carbohydrates_100g, sugars: n.sugars_100g, fat: n.fat_100g, fiber: n.fiber_100g, kcal: n['energy-kcal_100g'], kcalServing: n['energy-kcal_serving'], carbsServing: n.carbohydrates_serving, iron: n.iron_100g}, source: 'produit'
   });
-  ev.brand = p.brands || '';
+  ev.brand = p.brands || ''; ev.stores = p.stores || '';
   ev.portion = +p.serving_quantity > 0 ? +p.serving_quantity : null;
   if (!ev.portion){ ev.nutr.kcalServing = null; ev.nutr.carbsServing = null; }
   status(''); remember(ev.title, code); renderResult(ev);
@@ -876,13 +1085,112 @@ function offlineBadge(){
 }
 window.addEventListener('online', offlineBadge); window.addEventListener('offline', offlineBadge);
 
+
+/* ---------- Où le trouver ? et Préparer un voyage (OpenStreetMap) ---------- */
+const ML = (f, e) => LANG === 'en' ? e : f;
+const SHOP_TYPES = {organic: ML('Magasin bio','Organic shop'), health_food: ML('Diététique','Health food'), greengrocer: ML('Primeur','Greengrocer'), farm: ML('Vente à la ferme','Farm shop'), marketplace: ML('Marché','Market'), supermarket: ML('Supermarché','Supermarket'), convenience: ML('Épicerie','Grocery'), deli: ML('Épicerie fine','Deli')};
+const PRIO = {organic: 0, health_food: 0, greengrocer: 1, farm: 1, marketplace: 1, deli: 2, supermarket: 3, convenience: 4};
+function overpassQuery(lat, lon, r){
+  return `[out:json][timeout:25];(nwr["shop"~"^(supermarket|convenience|organic|greengrocer|health_food|farm|deli)$"](around:${r},${lat},${lon});nwr["amenity"="marketplace"](around:${r},${lat},${lon}););out center tags 400;`;
+}
+async function fetchShops(lat, lon, r){
+  const res = await fetch('https://overpass-api.de/api/interpreter', {method: 'POST', body: 'data=' + encodeURIComponent(overpassQuery(lat, lon, r))});
+  const j = await res.json();
+  return (j.elements || []).map(e => {
+    const t = e.tags || {}, la = e.lat ?? (e.center && e.center.lat), lo = e.lon ?? (e.center && e.center.lon);
+    if (la == null) return null;
+    const type = t.amenity === 'marketplace' ? 'marketplace' : t.shop;
+    return {n: t.name || t.brand || SHOP_TYPES[type] || '?', b: t.brand || '', type, la, lo, h: t.opening_hours || '', a: [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ')};
+  }).filter(Boolean);
+}
+function km(a, b, c, d){ const R = 6371, x = (c - a) * Math.PI / 180, y = (d - b) * Math.PI / 180, s = Math.sin(x / 2) ** 2 + Math.cos(a * Math.PI / 180) * Math.cos(c * Math.PI / 180) * Math.sin(y / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(s)); }
+const fmtDist = k => k < 1 ? Math.round(k * 1000 / 10) * 10 + ' m' : (Math.round(k * 10) / 10).toString().replace('.', LANG === 'en' ? '.' : ',') + ' km';
+function getPos(){
+  return new Promise((ok, ko) => {
+    if (!navigator.geolocation) return ko(new Error('geo'));
+    navigator.geolocation.getCurrentPosition(p => ok({lat: p.coords.latitude, lon: p.coords.longitude}), ko, {enableHighAccuracy: true, timeout: 20000, maximumAge: 60000});
+  });
+}
+function svgPlan(me, list){
+  const S = 300, maxD = Math.max(...list.map(s => s.d), 0.2);
+  const pts = list.map((s, i) => {
+    const dx = (s.lo - me.lon) * Math.cos(me.lat * Math.PI / 180) * 111, dy = (s.la - me.lat) * 111;
+    return {x: S / 2 + dx / maxD * (S / 2 - 18), y: S / 2 - dy / maxD * (S / 2 - 18), i: i + 1, good: s.good};
+  });
+  return `<svg viewBox="0 0 ${S} ${S}" style="width:100%;max-width:340px;display:block;margin:8px auto;background:#fff;border-radius:18px;border:1px solid var(--line)" role="img" aria-label="${ML('Plan des magasins','Map of shops')}">
+    <circle cx="${S/2}" cy="${S/2}" r="${S/2 - 18}" fill="none" stroke="#e6e0d4" stroke-dasharray="4 4"/>
+    ${pts.map(p => `<g><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="11" fill="${p.good ? '#6aa57a' : '#8a9a90'}"/><text x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${p.i}</text></g>`).join('')}
+    <circle cx="${S/2}" cy="${S/2}" r="8" fill="#121a16"/><text x="${S/2}" y="${S/2 - 14}" text-anchor="middle" font-size="12" font-weight="800" fill="#121a16">${ML('Vous','You')}</text>
+    <text x="${S - 8}" y="${S - 8}" text-anchor="end" font-size="11" fill="#5b665f">${ML('rayon ','radius ')}${fmtDist(maxD)}</text></svg>`;
+}
+async function showShops(stores){
+  const body = $('#result-body');
+  body.innerHTML = `<h2>${ML('Où le trouver ?','Where to find it?')}</h2><p class="muted">${ML('Recherche de votre position…','Finding your position…')}</p>`;
+  $('#result').hidden = false; document.body.classList.add('sheet-open');
+  let me;
+  try { me = await getPos(); } catch(e){ body.innerHTML = `<h2>${ML('Où le trouver ?','Where to find it?')}</h2><div class="soft">${ML('La position n’est pas disponible. Autorisez la localisation pour ce site dans les réglages du navigateur.','Position unavailable. Allow location for this site in your browser settings.')}</div>`; return; }
+  let shops = null, from = '';
+  const trip = store.get('voyage', null);
+  if (navigator.onLine !== false){ try { shops = await fetchShops(me.lat, me.lon, 2500); from = 'live'; } catch(e){} }
+  if (!shops && trip && km(me.lat, me.lon, trip.lat, trip.lon) < 30){ shops = trip.shops; from = 'trip'; }
+  if (!shops){ body.innerHTML = `<h2>${ML('Où le trouver ?','Where to find it?')}</h2><div class="soft">${ML('Pas de connexion, et aucun voyage préparé pour cette zone. Avant de partir, utilisez « Préparer un voyage » dans l’onglet Tablée.','No connection, and no trip prepared for this area. Before leaving, use “Prepare a trip” in the Table tab.')}</div>`; return; }
+  const brands = String(stores || '').split(',').map(s => norm(s).trim()).filter(Boolean);
+  const list = shops.map(s => ({...s, d: km(me.lat, me.lon, s.la, s.lo), good: brands.some(b => b && (norm(s.n).includes(' ' + b) || norm(s.b).includes(' ' + b)))}))
+    .filter(s => s.d < 5).sort((x, y) => (y.good - x.good) || ((PRIO[x.type] ?? 5) - (PRIO[y.type] ?? 5)) * 0.4 + (x.d - y.d)).slice(0, 12);
+  let h = `<h2>${ML('Où le trouver ?','Where to find it?')}</h2>`;
+  if (stores) h += `<div class="soft">${ML('Vu habituellement chez : ','Usually seen at: ')}<b>${esc(stores)}</b>${list.some(s => s.good) ? '' : ML('. Aucune de ces enseignes à proximité : voici les magasins les plus proches.','. None of these shops nearby: here are the closest shops.')}</div>`;
+  h += `<p class="muted" style="font-size:14px">${from === 'trip' ? ML('Hors ligne : magasins de votre voyage préparé, distances calculées par le GPS.','Offline: shops from your prepared trip, distances from GPS.') : ML('Magasins bio, primeurs et marchés mis en avant.','Organic shops, greengrocers and markets shown first.')}</p>`;
+  h += `<div id="shop-map" style="height:280px;border-radius:18px;overflow:hidden;margin:8px 0;display:none"></div><div id="shop-plan">${svgPlan(me, list)}</div>`;
+  h += `<ol class="table-list" style="padding-left:0;list-style:none">${list.map((s, i) => `<li style="display:block"><b>${i + 1}. ${esc(s.n)}</b> ${s.good ? '<span style="color:#1f5a33;font-weight:800">✓</span>' : ''}<br><small style="display:inline">${esc(SHOP_TYPES[s.type] || '')} · ${fmtDist(s.d)}${s.a ? ' · ' + esc(s.a) : ''}${s.h ? ' · ' + esc(s.h) : ''}</small><br><a class="link" href="https://www.openstreetmap.org/directions?route=${me.lat}%2C${me.lon}%3B${s.la}%2C${s.lo}" target="_blank" rel="noopener">${ML('Itinéraire','Directions')}</a></li>`).join('')}</ol>`;
+  h += `<p class="source">${ML('Disponibilité non garantie : vérifiez avant de vous déplacer. Carte et magasins © les contributeurs OpenStreetMap.','Availability not guaranteed: check before going. Map and shops © OpenStreetMap contributors.')}</p>`;
+  body.innerHTML = h;
+  if (from === 'live') loadLeaflet().then(() => {
+    const el = $('#shop-map'); if (!el || !window.L) return;
+    el.style.display = 'block'; $('#shop-plan').style.display = 'none';
+    const map = L.map(el).setView([me.lat, me.lon], 15);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
+    L.circleMarker([me.lat, me.lon], {radius: 8, color: '#121a16', fillOpacity: 1}).addTo(map).bindPopup(ML('Vous','You'));
+    list.forEach((s, i) => L.marker([s.la, s.lo]).addTo(map).bindPopup(`${i + 1}. ${esc(s.n)}`));
+  }).catch(() => {});
+}
+function loadLeaflet(){
+  if (window.L) return Promise.resolve();
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
+  return loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
+}
+function renderTrip(){
+  const box = $('#voyage'); if (!box) return;
+  const trip = store.get('voyage', null);
+  box.innerHTML = `<h3>${ML('Préparer un voyage','Prepare a trip')}</h3><p class="muted" style="font-size:14px">${ML('Avant de partir, avec le Wi-Fi : l’appli garde les magasins de la zone. Sur place, même sans connexion, le GPS donne les plus proches.','Before leaving, on Wi-Fi: the app keeps the shops of the area. There, even offline, GPS gives the closest ones.')}</p>
+    ${trip ? `<div class="soft">✓ ${esc(trip.name)} · ${trip.shops.length} ${ML('magasins gardés','shops saved')}</div>` : ''}
+    <div class="row"><input type="text" id="trip-q" placeholder="${ML('Ex. : Londres, Covent Garden','E.g. London, Covent Garden')}" aria-label="${ML('Destination','Destination')}"><button class="btn alt" id="trip-go" style="width:auto;padding:0 18px;margin:0">${ML('Préparer','Prepare')}</button></div>
+    <p id="trip-msg" class="muted" style="font-size:14px"></p>
+    <button class="btn alt" id="near-me">${ML('Magasins autour de moi','Shops around me')}</button>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('#where, #trip-go, #near-me'); if (!b) return;
+  if (b.id === 'where') return showShops(b.dataset.stores || '');
+  if (b.id === 'near-me') return showShops('');
+  const q = $('#trip-q').value.trim(), msg = $('#trip-msg'); if (!q) return;
+  msg.textContent = ML('Recherche de la destination…','Finding the destination…'); b.disabled = true;
+  try {
+    const g = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q))).json();
+    if (!g.length){ msg.textContent = ML('Destination introuvable. Essayez avec le nom de la ville.','Destination not found. Try the city name.'); b.disabled = false; return; }
+    const lat = +g[0].lat, lon = +g[0].lon;
+    msg.textContent = ML('Téléchargement des magasins de la zone…','Downloading the area’s shops…');
+    const shops = await fetchShops(lat, lon, 4000);
+    store.set('voyage', {name: g[0].display_name.split(',').slice(0, 2).join(','), lat, lon, shops, at: Date.now()});
+    renderTrip(); $('#trip-msg').textContent = ML('Prêt : vous pourrez trouver ces magasins même sans connexion.','Ready: you can find these shops even offline.');
+  } catch(err){ msg.textContent = ML('Pas de connexion pour l’instant : préparez le voyage avec le Wi-Fi.','No connection right now: prepare the trip on Wi-Fi.'); b.disabled = false; }
+});
+
 /* ---------- Tablée ---------- */
 function profileChecks(name, sel){
   return Object.entries(PROFILES).map(([k, p]) => `<label class="check"><input type="checkbox" name="${name}" value="${k}" ${sel.includes(k) ? 'checked' : ''}><span><b>${esc(p.n)}</b><small>${esc(p.d)}</small></span></label>`).join('');
 }
 function renderPeople(){
-  setTimeout(renderBasket); setTimeout(renderShare);
-  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`).join('');
+  setTimeout(renderBasket); setTimeout(renderShare); setTimeout(renderTrip);
+  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasCycle(p) ? `<button class="link" data-cycle="${esc(p.id)}">${CL('Cycle','Cycle')}</button>` : ''}${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`).join('');
 }
 $('#people').addEventListener('click', e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
