@@ -3,7 +3,7 @@
 (function(){
 const LANG = window.LANG || 'fr';
 const L = (f, e) => LANG === 'en' ? e : f;
-const U = {a: L('Assiette','Plate'), c: L('Corps','Body'), m: L('Maison','Home')};
+const U = {a: L('Assiette','Plate'), c: L('Corps','Body'), m: L('Maison','Home'), v: L('Mode','Fashion'), n: L('Animaux','Pets')};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = {
@@ -93,7 +93,7 @@ const norm = s => ' ' + String(s).toLowerCase().replace(/œ/g,'oe').replace(/æ/
 D.forEach(e => { e.keys = [...e.fr, ...e.en].map(norm); e.ex = (e.x || []).map(norm); e.ns = norm(e.n); });
 const byId = Object.fromEntries(D.map(e => [e.id, e]));
 
-let univers = store.get('univers', 'a'); if (!'acm'.includes(univers)) univers = 'a';
+let univers = store.get('univers', 'a'); if (!'acmvn'.includes(univers)) univers = 'a';
 let mine = store.get('ma_liste', []);
 let reacts = store.get('reactions', []);
 const saveMine = () => store.set('ma_liste', mine);
@@ -224,6 +224,7 @@ function analyse({title, subtitle = '', img = '', text, code = '', u = univers})
     h += window.verdictHTML(vc, sentence, say);
     h += allergyBox(title + ' ' + text);
     if (window.restrBox) h += window.restrBox(title + ' ' + text);
+    if (window.dietBoxText) h += window.dietBoxText(title + ' ' + text);
   }
   if (!text.trim()) h += `<div class="soft">${L("La composition de ce produit n'est pas dans la base. Photographiez la liste d'ingrédients au dos : l'analyse se fait sur le téléphone.","This product's ingredients are not in the database. Photograph the ingredient list on the back: the analysis runs on the phone.")}</div><button class="btn" data-photo="1">${L("Photographier les ingrédients","Photograph the ingredients")}</button>`;
   else {
@@ -253,6 +254,7 @@ const BASES = {
 };
 const FIELDS = 'product_name,product_name_fr,product_name_en,brands,ingredients_text,ingredients_text_fr,ingredients_text_en,image_front_small_url';
 async function lookup(code){
+  if ('vn'.includes(univers) && window.MODE) return MODE.lookup(univers, code);
   const st = $('#scan-status'); st.textContent = L('Recherche du produit…','Looking up the product…');
   const order = univers === 'c' ? ['beauty','products','food'] : ['products','beauty','food'];
   let p = null, any = false;
@@ -288,6 +290,7 @@ function renderHistory(){
   $('#history').innerHTML = h.length ? `<h3>${L('Derniers scans','Recent scans')}</h3>` + h.map(x => `<button class="chip" data-xcode="${esc(x.code)}">${esc(x.title)}</button>`).join('') : '';
 }
 function analyseText(text){
+  if ('vn'.includes(univers) && window.MODE) return MODE.analyseText(univers, text);
   analyse({title: L("Liste d'ingrédients","Ingredient list"), subtitle: L('Analyse du texte','Text analysis'), text});
 }
 
@@ -360,6 +363,7 @@ function renderReagi(){
 /* ---------- Lexique ---------- */
 let lf = 'all';
 function renderLexique(){
+  if (univers === 'v' && window.MODE) return MODE.renderLexique();
   const v = $('#v-lexique');
   if (!v.dataset.ready){
     v.innerHTML = `<h2>${L('Lexique','Glossary')}</h2><p class="lead">${L("Chaque ingrédient a sa fiche : ce que c'est, ses autres noms, où on le trouve.",'Each ingredient has its card: what it is, its other names, where it is found.')}</p>
@@ -375,7 +379,7 @@ function renderLexique(){
 }
 
 /* ---------- Univers ---------- */
-const UB = {a: '#a8bf9f', c: '#93cdf2', m: '#ebc57f'};
+const UB = {a: '#a8bf9f', c: '#93cdf2', m: '#ebc57f', v: '#d4b5d8', n: '#e9ad8f'};
 let baseHint = null, basePh = null;
 function setU(u){
   if (u !== univers && window.track) window.track('univers-' + u);
@@ -385,6 +389,16 @@ function setU(u){
   const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = UB[u];
   const hint = $('#viewfinder .hint'), ph = $('#ing-text');
   if (baseHint == null){ baseHint = hint.textContent; basePh = ph.placeholder; }
+  if (u === 'v' || u === 'n'){
+    hint.textContent = u === 'v' ? L("Photographiez l'étiquette cousue dans le vêtement","Photograph the label sewn into the garment") : L("Posez le code-barres du paquet dans l'assiette","Place the pack's barcode on the plate");
+    ph.placeholder = u === 'v' ? L('Ex. : 70 % coton, 25 % polyester, 5 % élasthanne','E.g. 70% cotton, 25% polyester, 5% elastane') : L('Ex. : poulet 30 %, riz, maïs, huile de saumon…','E.g. chicken 30%, rice, maize, salmon oil…');
+    $('#univers-sub').innerHTML = esc(u === 'v' ? L('Vêtements, linge de maison, chaussures, sacs : la part de matières naturelles, et l’histoire de chaque matière.','Clothes, household linen: the share of natural fibres, and the story of each material.') : L('Croquettes, pâtées : la qualité de la composition et les ingrédients toxiques pour les animaux.','Kibble, wet food: the quality of the composition and ingredients toxic to pets.')) + (u === 'v' && window.MODE ? MODE.modeTools() : '');
+    const cur = document.querySelector('nav button[aria-current=page]');
+    if (cur && getComputedStyle(cur).display === 'none') document.querySelector('nav button[data-tab=scan]').click();
+    if (!$('#v-lexique').hidden) renderLexique();
+    renderHistory(); return;
+  }
+  if ($('#v-lexique') && $('#v-lexique').dataset.ready === undefined && u !== 'v') {}
   hint.textContent = u === 'a' ? baseHint : u === 'c' ? L("Posez le code-barres du soin dans l'assiette","Place the skincare barcode on the plate") : L("Posez le code-barres du produit dans l'assiette","Place the product barcode on the plate");
   ph.placeholder = u === 'a' ? basePh : u === 'c' ? 'Ex. : Aqua, Glycerin, Parfum, Linalool, Limonene…' : L('Ex. : eau, savon, parfum, benzisothiazolinone…','E.g. water, soap, perfume, benzisothiazolinone…');
   $('#univers-sub').textContent = u === 'a' ? '' : u === 'c' ? L('Gel douche, crèmes, maquillage, solaires : la liste INCI est obligatoire, tout se lit.','Shower gel, creams, make-up, sunscreen: the INCI list is mandatory, so everything can be read.') : L('Ménage, peinture, bricolage, auto, bougies : on lit les ingrédients et les mentions de danger.','Cleaning, paint, DIY, car care, candles: we read the ingredients and hazard statements.');

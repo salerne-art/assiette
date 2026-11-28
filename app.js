@@ -102,6 +102,14 @@ function histFor(ev, person){
 /* Couleur d'un profil : 0 vert, 1 jaune, 2 orange, 3 rouge, null inconnu */
 function allergyText(ev){ return [ev.title, ev.text || '', (ev.foods || []).map(f => f.n).join(' ')].join(' '); }
 function profileColor(ev, p, person){
+  if (PROFILES[p].kind === 'diet'){
+    if (ev.empty || !String(ev.text || '').trim()) return null;
+    return dietCheck(p, [ev.title, ev.text || ''].join(' ')).length ? 3 : 0;
+  }
+  if (PROFILES[p].kind === 'additif'){
+    if (!person || !person.addf || ev.empty) return null;
+    return additifCheck(person, addNumsOf(ev)).length ? 3 : 0;
+  }
   if (PROFILES[p].kind === 'enfant'){
     if (!person || kidMonths(person) == null || ev.empty) return null;
     return kidRules(person, allergyText(ev)).length ? 3 : 0;
@@ -359,6 +367,87 @@ function premenoBlock(ev){
   if (!sup.length && !notes.length) return '';
   return `<h3>${RQ('Préménopause, ménopause','Perimenopause, menopause')}</h3><div class="soft">${sup.length ? `<p style="margin:0 0 4px">${RQ('Apporte : ','Provides: ')}<b>${esc(sup.join(' · '))}</b></p>` : ''}${notes.map(n => `<p style="margin:0">${esc(n)}</p>`).join('')}<p class="muted" style="font-size:13px;margin:6px 0 0">${RQ('Repères généraux de santé publique, par l’alimentation seulement. Votre médecin reste la référence.','General public-health guidance, through food only. Your doctor remains the reference.')}</p></div>`;
 }
+
+/* ---------- Végane, sans gluten, sans lactose, sans sucre ajouté ---------- */
+const DQ = (f, e) => LANG === 'en' ? e : f;
+const DIET = {
+  vegan: {k: ['viande','boeuf','veau','porc','jambon','lardons','bacon','poulet','dinde','canard','agneau','gibier','saucisse','charcuterie','poisson','thon','saumon','cabillaud','anchois','sardine','crevette','crevettes','moule','moules','calamar','surimi','oeuf','oeufs','jaune d oeuf','blanc d oeuf','lait','beurre','creme','fromage','yaourt','lactose','lactoserum','petit lait','caseine','caseinate','miel','gelee royale','propolis','gelatine','collagene','presure','saindoux','suif','graisse animale','bouillon de volaille','bouillon de boeuf','fond de veau','carmin','cochenille','e120','e 120','e441','e 441','e901','e 901','e904','e 904','e966','e 966','cire d abeille','cera alba','beeswax','lanoline','lanolin','keratine','keratin','soie','silk','mel','carmine','ci 75470','squalane d origine animale','huile de vison','milk','butter','cream','cheese','egg','honey','gelatin','meat','chicken','beef','pork','fish'],
+          ex: ['beurre de cacao','beurre de karite','beurre de cacahuete','beurre d amande','lait de coco','lait d amande','lait d avoine','lait de riz','lait de soja','creme de coco','creme de soja','creme d avoine','fromage vegetal','cocoa butter','shea butter','coconut milk','oat milk','almond milk','soy milk','vegan','vegetal','vegetale'],
+          ok: /en:vegan|vegan/},
+  sansgluten: {k: ['ble','froment','seigle','orge','epeautre','kamut','petit epeautre','triticale','malt','extrait de malt','sirop de malt','gluten','semoule de ble','triticum vulgare','hydrolyzed wheat protein','proteines de ble hydrolysees','couscous','boulgour','chapelure','farine de ble','amidon de ble','son de ble','avoine','flocons d avoine','wheat','rye','barley','spelt','oats','malt extract'],
+          ex: ['sans gluten','gluten free','ble noir','sarrasin'], ok: /no-gluten|gluten-free|sans-gluten/, note: DQ('L’avoine est parfois tolérée si elle est garantie sans gluten : à voir avec votre médecin.','Oats are sometimes tolerated if certified gluten-free: check with your doctor.')},
+  sanslactose: {k: ['lait','lait entier','lait ecreme','lait en poudre','poudre de lait','lactose','lactoserum','petit lait','babeurre','creme','creme fraiche','yaourt','fromage frais','fromage blanc','lait concentre','ricotta','mascarpone','milk','milk powder','whey','cream','buttermilk','yogurt'],
+          ex: ['sans lactose','lactose free','lait de coco','lait d amande','lait d avoine','lait de riz','lait de soja','creme de coco','beurre de cacao','coconut milk','oat milk','almond milk','soy milk'], ok: /no-lactose|lactose-free|sans-lactose/, note: DQ('Le beurre et les fromages affinés (comté, parmesan…) en contiennent très peu : beaucoup de personnes les tolèrent.','Butter and aged cheeses (comté, parmesan…) contain very little: many people tolerate them.')},
+  sanssucre: {k: ['sucre','sucres','saccharose','sucre de canne','cassonade','vergeoise','sucre glace','sirop de glucose','glucose','sirop de glucose fructose','fructose','dextrose','maltodextrine','sucre inverti','sirop de sucre inverti','sirop de mais','sirop d agave','sirop d erable','sirop de riz','melasse','caramel','sugar','cane sugar','glucose syrup','dextrose','maltodextrin','corn syrup','invert sugar'],
+          ex: ['sans sucre ajoute','sans sucres ajoutes','no added sugar','sucres naturellement presents'], ok: /no-added-sugar|sans-sucres-ajoutes/}
+};
+Object.values(DIET).forEach(d => { d.keys = d.k.map(w => ' ' + norm(w).trim() + ' '); d.exs = d.ex.map(w => ' ' + norm(w).trim() + ' '); });
+const DIET_N = {vegan: DQ('Végane','Vegan'), sansgluten: DQ('Sans gluten','Gluten-free'), sanslactose: DQ('Sans lactose','Lactose-free'), sanssucre: DQ('Sans sucre ajouté','No added sugar')};
+function dietCheck(k, text){
+  const d = DIET[k]; let t = ' ' + norm(text).trim() + ' ';
+  d.exs.forEach(x => { t = t.split(x).join(' '); });
+  const m = [...new Set(d.k.filter((w, i) => t.includes(d.keys[i])))];
+  return m.filter(w => !m.some(o => o !== w && (' ' + o + ' ').includes(' ' + w + ' '))).map(dietPretty);
+}
+const DPRETTY = {ble:'blé', ecreme:'écrémé', epeautre:'épeautre', creme:'crème', fraiche:'fraîche', lactoserum:'lactosérum', gelatine:'gélatine', oeuf:'œuf', oeufs:'œufs', presure:'présure', caseine:'caséine', caseinate:'caséinate', collagene:'collagène', keratine:'kératine', erable:"d'érable", agave:"d'agave", mais:'maïs', concentre:'concentré', boeuf:'bœuf', gelee:'gelée', ecreme:'écrémé'};
+function dietPretty(w){ return w.replace(/\bd (?=[aeiouy])/g, "d'").replace(/[a-z]+/g, x => DPRETTY[x] && !/^(erable|agave)$/.test(x) ? DPRETTY[x] : x); }
+/* Additifs : familles par plages de codes E, ou codes écrits à la main */
+const ADDF = [
+  ['conserv', DQ('Conservateurs (E200 à E299)','Preservatives (E200–E299)'), [200, 299]],
+  ['nitrites', DQ('Nitrites et nitrates (E249 à E252)','Nitrites and nitrates (E249–E252)'), [249, 252]],
+  ['sulfites', DQ('Sulfites (E220 à E228)','Sulphites (E220–E228)'), [220, 228]],
+  ['colorants', DQ('Colorants (E100 à E199)','Colours (E100–E199)'), [100, 199]],
+  ['antiox', DQ('Antioxydants (E300 à E399)','Antioxidants (E300–E399)'), [300, 399]],
+  ['texture', DQ('Épaississants, émulsifiants (E400 à E499)','Thickeners, emulsifiers (E400–E499)'), [400, 499]],
+  ['exhaust', DQ('Exhausteurs de goût (E620 à E650)','Flavour enhancers (E620–E650)'), [620, 650]],
+  ['edulc', DQ('Édulcorants (E950 à E969)','Sweeteners (E950–E969)'), [950, 969]]
+];
+function addNumsOf(ev){ return [...new Set((ev.adds || []).map(a => a.num).concat(additivesFromText(allergyText(ev))))]; }
+function additifCheck(person, nums){
+  const sel = (person.addf || {}).fams || [], codes = ((person.addf || {}).codes || []).map(c => +String(c).replace(/\D/g, '')).filter(Boolean);
+  const out = [];
+  nums.forEach(n => {
+    const f = ADDF.find(f => sel.includes(f[0]) && n >= f[2][0] && n <= f[2][1]);
+    if (f || codes.includes(n)) out.push('E' + n);
+  });
+  return [...new Set(out)];
+}
+function dietBlock(ev, only){
+  if (ev.empty) return '';
+  const text = [ev.title, ev.text || ''].join(' '), labels = ev.labels || '';
+  const rows = [];
+  people.forEach(p => (p.profiles || []).forEach(k => {
+    if (only && !only.includes(k)) return;
+    if (DIET[k]){ const h = dietCheck(k, text); if (h.length && !(DIET[k].ok.test(labels) && k !== 'vegan')) rows.push({p, n: DIET_N[k], h, note: DIET[k].note}); else if (!only && !h.length && text.trim().length > 20) rows.push({p, n: DIET_N[k], ok: 1}); }
+    if (k === 'additifs'){ const h = additifCheck(p, addNumsOf(ev)); if (h.length) rows.push({p, n: DQ('Additifs à éviter','Additives to avoid'), h}); }
+  }));
+  if (!rows.length) return '';
+  const many = people.length > 1;
+  return rows.map(r => r.ok
+    ? `<div class="soft algok">${esc(r.n)}${many ? ' · ' + esc(r.p.name) : ''} : ${DQ('rien trouvé dans la composition disponible.','nothing found in the available ingredients.')}</div>`
+    : `<div class="algcross"><b>${esc(r.n)}${many ? ' · ' + esc(r.p.name) : ''}</b>${DQ('Contient : ','Contains: ')}${esc(r.h.join(', '))}${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>`).join('');
+}
+window.dietHits = text => people.flatMap(p => (p.profiles || []).filter(k => DIET[k]).flatMap(k => dietCheck(k, text).length ? [DIET_N[k]] : []));
+window.dietBoxText = text => dietBlock({text, title: '', foods: [], adds: []}, ['vegan','sansgluten']);
+function additifEditor(id){
+  const p = people.find(x => x.id === id); if (!p) return;
+  const a = p.addf = p.addf || {fams: [], codes: []};
+  $('#result-body').innerHTML = `<h2>${DQ('Additifs, conservateurs','Additives, preservatives')}${people.length > 1 ? ' · ' + esc(p.name) : ''}</h2>
+    <p class="lead">${DQ('Touchez les familles à éviter, ou écrivez vos codes E un par un.','Tap the families to avoid, or type your E numbers one by one.')}</p>
+    <div class="algchips">${ADDF.map(f => `<button class="chip alg${a.fams.includes(f[0]) ? ' on' : ''}" data-adf="${f[0]}">${esc(f[1])}</button>`).join('')}</div>
+    <h3>${DQ('Mes codes E','My E numbers')}</h3><textarea id="adf-codes" placeholder="${DQ('Ex. : E250, E471, E621','E.g. E250, E471, E621')}">${esc(a.codes.join(', '))}</textarea>
+    <button class="btn" id="adf-save" data-pid="${esc(id)}">${DQ('Enregistrer','Save')}</button>`;
+  $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0;
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-adf]'); if (c){ c.classList.toggle('on'); return; }
+  const b = e.target.closest('[data-addf], #adf-save'); if (!b) return;
+  if (b.dataset.addf) return additifEditor(b.dataset.addf);
+  const p = people.find(x => x.id === b.dataset.pid); if (!p) return;
+  p.addf = {fams: [...document.querySelectorAll('[data-adf].on')].map(x => x.dataset.adf), codes: $('#adf-codes').value.split(/[,;\s]+/).map(x => x.trim().toUpperCase()).filter(x => /^E?\s?\d{3,4}[A-Z]?$/.test(x)).map(x => x.startsWith('E') ? x : 'E' + x)};
+  savePeople(); $('#result').hidden = true; document.body.classList.remove('sheet-open'); renderPeople();
+});
+function askAdditif(p){ if (p && (p.profiles || []).includes('additifs') && !(p.addf && (p.addf.fams.length || p.addf.codes.length))) additifEditor(p.id); }
 
 /* ---------- Petite enfance : repères par âge (Santé publique France, 2021), nouveaux aliments, carnet des réactions ---------- */
 const KQ = (f, e) => LANG === 'en' ? e : f;
@@ -704,7 +793,7 @@ function openProfile(){
 document.addEventListener('click', e => { if (e.target.closest('#edit-profile')) openProfile(); });
 function compareBlock(ev){
   if (ev.empty) return '';
-  const rows = Object.keys(PROFILES).filter(p => !['info','none','sens','cycle','fer','allergie','restr','enfant'].includes(PROFILES[p].kind)).map(p => {
+  const rows = Object.keys(PROFILES).filter(p => !['info','none','sens','cycle','fer','allergie','restr','enfant','diet','additif'].includes(PROFILES[p].kind)).map(p => {
     const c = profileColor(ev, p, {profiles: [p], ok: [], name: ''});
     return {p, c};
   });
@@ -789,6 +878,7 @@ function renderResult(ev){
   if (window.EXT && !ev.empty) h += EXT.allergyBox(allergyText(ev));
   if (!ev.empty) h += restrBox(allergyText(ev));
   h += premenoBlock(ev);
+  h += dietBlock(ev);
   h += kidBlock(ev);
   if (ev.empty) h += `<div class="soft">${T("Nous n'avons pas trouvé assez d'informations pour vous répondre. Vous pouvez photographier la liste d'ingrédients, ou la taper.")}</div>`;
   if (histProfiles.length){
@@ -1014,8 +1104,12 @@ async function lookup(code){
   status(T('Recherche du produit…'));
   let p = null, offline = false;
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`);
-    const j = await r.json();
+    const tries = [code].concat(/^0\d{12}$/.test(code) ? [code.slice(1)] : /^\d{12}$/.test(code) ? ['0' + code] : /^\d{8}$/.test(code) ? [] : []);
+    let j = null;
+    for (const c of tries){
+      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(c)}.json?fields=${OFF_FIELDS}`);
+      j = await r.json(); if (j.status === 1 && j.product) break;
+    }
     if (j.status !== 1 || !j.product){ status(''); return notFound(code); }
     p = j.product; cacheProduct(code, p);
   } catch(e){
@@ -1031,14 +1125,33 @@ async function lookup(code){
     nova: p.nova_group ? +p.nova_group : null, bio: /organic|bio/.test(labels),
     code, nutr: {carbs: n.carbohydrates_100g, sugars: n.sugars_100g, fat: n.fat_100g, fiber: n.fiber_100g, kcal: n['energy-kcal_100g'], kcalServing: n['energy-kcal_serving'], carbsServing: n.carbohydrates_serving, iron: n.iron_100g}, source: 'produit'
   });
-  ev.brand = p.brands || ''; ev.stores = p.stores || '';
+  ev.brand = p.brands || ''; ev.stores = p.stores || ''; ev.labels = labels;
   ev.portion = +p.serving_quantity > 0 ? +p.serving_quantity : null;
   if (!ev.portion){ ev.nutr.kcalServing = null; ev.nutr.carbsServing = null; }
   status(''); remember(ev.title, code); renderResult(ev);
 }
 function notFound(code){
-  $('#result-body').innerHTML = `<h2>${T('Produit inconnu')}</h2><div class="soft">${T('NOTFOUND', {c: esc(code)})}</div><button class="btn" id="nf-photo">${T('Photographier les ingrédients')}</button><p class="source">${T('Vous pouvez aussi ajouter ce produit sur openfoodfacts.org pour aider les suivants.')}</p>`;
+  const NQ = (f, e) => LANG === 'en' ? e : f;
+  $('#result-body').innerHTML = `<h2>${T('Produit inconnu')}</h2><div class="soft">${T('NOTFOUND', {c: esc(code)})}</div>
+    <h3>${NQ('Chercher par son nom','Search by name')}</h3>
+    <div style="display:flex;gap:8px"><input id="nf-q" type="search" style="flex:1;font:inherit;padding:10px;border-radius:12px;border:1.5px solid var(--line)" placeholder="${NQ('Ex. : Kellogg’s Special K','E.g. Kellogg’s Special K')}"><button class="btn" id="nf-go" style="margin:0">${NQ('Chercher','Search')}</button></div>
+    <div id="nf-res"></div>
+    <h3>${NQ('Ou photographier les ingrédients','Or photograph the ingredients')}</h3>
+    <button class="btn" id="nf-photo">${T('Photographier les ingrédients')}</button>
+    <p class="source">${NQ('Le produit peut exister sous un autre code (autre format, autre pays). ','The product may exist under another code (other size, other country). ')}<a href="https://world.openfoodfacts.org/product/${encodeURIComponent(code)}" target="_blank" rel="noopener">${NQ('Ajouter ce produit sur Open Food Facts','Add this product to Open Food Facts')}</a> ${NQ('aide toutes les personnes qui le scanneront après vous.','helps everyone who scans it after you.')}</p>`;
   $('#result').hidden = false; document.body.classList.add('sheet-open');
+  const go = async () => {
+    const q = $('#nf-q').value.trim(); if (!q) return;
+    const out = $('#nf-res'); out.innerHTML = `<p class="muted">${NQ('Recherche…','Searching…')}</p>`;
+    try {
+      const r = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&json=1&page_size=12&fields=code,product_name,product_name_fr,brands,quantity`);
+      const j = await r.json(), ps = (j.products || []).filter(x => x.code);
+      out.innerHTML = ps.length ? '<ul class="xlist">' + ps.map(x => `<li><button class="link" data-nfc="${esc(x.code)}" style="text-align:left">${esc(x.product_name_fr || x.product_name || x.code)}<br><small class="muted">${esc([x.brands, x.quantity].filter(Boolean).join(' · '))}</small></button></li>`).join('') + '</ul>' : `<p class="muted">${NQ('Rien trouvé sous ce nom. Essayez avec la marque seule, ou photographiez les ingrédients.','Nothing found under this name. Try the brand alone, or photograph the ingredients.')}</p>`;
+    } catch(e){ out.innerHTML = `<p class="muted">${NQ('Pas de connexion pour chercher.','No connection to search.')}</p>`; }
+  };
+  $('#nf-go').addEventListener('click', go);
+  $('#nf-q').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  $('#nf-res').addEventListener('click', e => { const b = e.target.closest('[data-nfc]'); if (b){ $('#result').hidden = true; document.body.classList.remove('sheet-open'); lookup(b.dataset.nfc); } });
   $('#nf-photo').addEventListener('click', () => { $('#result').hidden = true; document.body.classList.remove('sheet-open'); $('#ing-photo').click(); });
 }
 function status(t){ $('#scan-status').textContent = t; }
@@ -1160,7 +1273,8 @@ function analyseIngredients(){
   track('analyse-texte');
   if (window.EXT && EXT.u !== 'a') return EXT.analyseText(text);
   let t = norm(text), extra = [];
-  for (const x of DKW){ if (x.re.test(t)){ extra.push(x.d.i); t = t.replace(x.re, ' '); } }
+  /* Un nom de plat tapé (« galette complète ») est développé en ingrédients ; une vraie liste d'ingrédients (avec des virgules) ne l'est pas. */
+  if ((text.match(/,/g) || []).length < 2) for (const x of DKW){ if (x.re.test(t)){ extra.push(x.d.i); t = t.replace(x.re, ' '); } }
   const short = text.trim().replace(/\s+/g, ' ');
   renderResult(evaluate({title: short.length > 48 ? short.slice(0, 46) + '…' : short, subtitle: T('Analyse du texte'), text: text + (extra.length ? ', ' + extra.join(', ') : ''), addNums: additivesFromText(text), source: 'texte'}));
 }
@@ -1566,7 +1680,7 @@ function profileChecks(name, sel){
 }
 function renderPeople(){
   setTimeout(renderBasket); setTimeout(renderShare); setTimeout(renderTrip);
-  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${hasKid(p) ? `<button class="link" data-kid="${esc(p.id)}">${KQ('Petite enfance','Early childhood')}</button>` : ''}${(p.profiles || []).filter(k => RESTR[k]).map(k => `<button class="link" data-restr="${esc(p.id)}|${k}">${esc(RWHO[k])}</button>`).join('')}${(p.profiles || []).includes('allergies') ? `<button class="link" data-allerg="${esc(p.id)}">${AL_('Allergies','Allergies')}</button>` : ''}<button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasCycle(p) ? `<button class="link" data-cycle="${esc(p.id)}">${CL('Cycle','Cycle')}</button>` : ''}${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`).join('');
+  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${(p.profiles || []).includes('additifs') ? `<button class="link" data-addf="${esc(p.id)}">${DQ('Additifs','Additives')}</button>` : ''}${hasKid(p) ? `<button class="link" data-kid="${esc(p.id)}">${KQ('Petite enfance','Early childhood')}</button>` : ''}${(p.profiles || []).filter(k => RESTR[k]).map(k => `<button class="link" data-restr="${esc(p.id)}|${k}">${esc(RWHO[k])}</button>`).join('')}${(p.profiles || []).includes('allergies') ? `<button class="link" data-allerg="${esc(p.id)}">${AL_('Allergies','Allergies')}</button>` : ''}<button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasCycle(p) ? `<button class="link" data-cycle="${esc(p.id)}">${CL('Cycle','Cycle')}</button>` : ''}${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`).join('');
 }
 $('#people').addEventListener('click', e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
@@ -1576,14 +1690,14 @@ $('#person-form').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('#person-name').value.trim(); if (!name) return;
   const profiles = [...document.querySelectorAll('[name=newp]:checked')].map(x => x.value).filter(x => x !== 'libre');
-  const np = {id: 'p' + Date.now(), name, profiles}; people.push(np); savePeople(); setTimeout(() => { askAllergies(np); if (!document.querySelector('#al-save')) askRestr(np); if (!document.querySelector('#al-save, #rs-save')) askKid(np); }, 50);
+  const np = {id: 'p' + Date.now(), name, profiles}; people.push(np); savePeople(); setTimeout(() => { askAllergies(np); if (!document.querySelector('#al-save')) askRestr(np); if (!document.querySelector('#al-save, #rs-save')) askKid(np); if (!document.querySelector('#al-save, #rs-save, #k-save')) askAdditif(np); }, 50);
   e.target.reset(); renderPeople(); $('#me-msg').textContent = T('{n} rejoint la tablée.', {n: name});
 });
 $('#me-form').addEventListener('submit', e => {
   e.preventDefault();
   me().name = $('#me-name').value.trim() || T('Moi');
   me().profiles = [...document.querySelectorAll('[name=mep]:checked')].map(x => x.value).filter(x => x !== 'libre');
-  savePeople(); renderPeople(); renderSearch(); renderDay(); renderProfileBar(); $('#me-msg').textContent = T('Votre profil est enregistré.'); askAllergies(me()); if (!document.querySelector('#al-save')) askRestr(me()); if (!document.querySelector('#al-save, #rs-save')) askKid(me());
+  savePeople(); renderPeople(); renderSearch(); renderDay(); renderProfileBar(); $('#me-msg').textContent = T('Votre profil est enregistré.'); askAllergies(me()); if (!document.querySelector('#al-save')) askRestr(me()); if (!document.querySelector('#al-save, #rs-save')) askKid(me()); if (!document.querySelector('#al-save, #rs-save, #k-save')) askAdditif(me());
 });
 
 /* ---------- Onglets ---------- */
@@ -1612,7 +1726,7 @@ if (!people){
   $('#welcome-form').addEventListener('submit', e => {
     e.preventDefault();
     const profiles = [...document.querySelectorAll('[name=wp]:checked')].map(x => x.value).filter(x => x !== 'libre');
-    people = [{id: 'moi', name: $('#w-name').value.trim() || T('Moi'), profiles}]; savePeople(); start(); askAllergies(me()); if (!document.querySelector('#al-save')) askRestr(me()); if (!document.querySelector('#al-save, #rs-save')) askKid(me());
+    people = [{id: 'moi', name: $('#w-name').value.trim() || T('Moi'), profiles}]; savePeople(); start(); askAllergies(me()); if (!document.querySelector('#al-save')) askRestr(me()); if (!document.querySelector('#al-save, #rs-save')) askKid(me()); if (!document.querySelector('#al-save, #rs-save, #k-save')) askAdditif(me());
   });
 } else start();
 

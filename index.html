@@ -118,7 +118,7 @@ nav button[aria-current=page]{color:var(--deep);font-weight:800}
 
 /* ---------- Fond crème, couleurs par univers (sauge, bleu ciel, ambré) ---------- */
 :root,:root[data-theme=dark]{color-scheme:light;--ub:#a8bf9f;--deep:#4d6b45;--bg:#faf6ee;--card:#ffffff;--line:#e6e0d4;--band:color-mix(in srgb,var(--ub) 22%,#fff)}
-:root[data-u=c]{--ub:#93cdf2;--deep:#1d6fae}:root[data-u=m]{--ub:#ebc57f;--deep:#8a5a10}
+:root[data-u=c]{--ub:#93cdf2;--deep:#1d6fae}:root[data-u=m]{--ub:#ebc57f;--deep:#8a5a10}:root[data-u=v]{--ub:#d4b5d8;--deep:#7a3f75}:root[data-u=n]{--ub:#e9ad8f;--deep:#8a4127}
 header{position:relative;background:var(--ub);color:#121a16;transition:background .3s;padding-top:calc(62px + env(safe-area-inset-top))}
 header p{opacity:1;color:#26322b}
 header .logo{width:64px;height:64px;border-radius:18px;flex:none;background:color-mix(in srgb,var(--ub) 65%,#fff);box-shadow:0 4px 12px rgba(0,0,0,.14);display:grid;place-items:center}
@@ -132,12 +132,12 @@ nav{background:var(--ub);border-top:0;box-shadow:0 -4px 16px rgba(60,50,30,.10);
 nav button{color:#2b362f}
 nav button[aria-current=page]{color:#0e1512}
 nav button[aria-current=page] svg{background:rgba(255,255,255,.6);border-radius:10px;padding:2px;stroke-width:2.2}
-:root[data-u=a] .only-cm,:root[data-u=c] .only-a,:root[data-u=m] .only-a{display:none}
-.uni{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 6px}
-.uni button{min-height:46px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:23px;font:800 15px Nunito,sans-serif;cursor:pointer}
+:root[data-u=a] .only-cm,:root[data-u=c] .only-a,:root[data-u=m] .only-a,:root[data-u=v] .only-a,:root[data-u=n] .only-a,:root[data-u=n] .only-cm,:root[data-u=v] .only-cm:not([data-tab=lexique]){display:none}
+.uni{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0 0 6px}
+.uni button{padding:0 2px;font-size:13px!important;min-height:46px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:23px;font:800 15px Nunito,sans-serif;cursor:pointer}
 .uni button[data-u=a][aria-pressed=true]{background:#a8bf9f;border-color:#a8bf9f;color:#121a16}
 .uni button[data-u=c][aria-pressed=true]{background:#93cdf2;border-color:#93cdf2;color:#121a16}
-.uni button[data-u=m][aria-pressed=true]{background:#ebc57f;border-color:#ebc57f;color:#121a16}
+.uni button[data-u=m][aria-pressed=true]{background:#ebc57f;border-color:#ebc57f;color:#121a16}.uni button[data-u=v][aria-pressed=true]{background:#d4b5d8;border-color:#d4b5d8;color:#121a16}.uni button[data-u=n][aria-pressed=true]{background:#e9ad8f;border-color:#e9ad8f;color:#121a16}#univers-sub .chip.on{background:var(--ub);border-color:var(--ub)}
 #univers-sub{text-align:center;font-size:14px;margin:6px 0 4px;min-height:0}
 #viewfinder{background:radial-gradient(circle at 50% 44%,#fff 0 62%,#f1ece2 66%,#fbf9f4 100%);box-shadow:0 16px 34px -14px rgba(60,50,30,.28),inset 0 0 0 1px var(--line)}
 .ichips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
@@ -179,13 +179,14 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
 .algbox small,.algcross small,.algok small{display:block;font-size:13px;opacity:.85;margin-top:4px}
 .chip.alg.on{background:#c0392b;border-color:#c0392b;color:#fff}.chip.alg.on::before{content:'✓ '}
 #al-mic.on{background:#c0392b;color:#fff}
+:root[data-u=c] #day,:root[data-u=m] #day,:root[data-u=v] #day,:root[data-u=n] #day,:root[data-u=v] #profilebar,:root[data-u=n] #profilebar{display:none}
 </style>
 </head>
 <body>
 <header><div class="logo"><img src="logo.png" alt=""></div><div><h1>Juste une Assiette</h1><p>Scanner, comprendre, choisir en douceur.</p></div><div class="hlang" role="group" aria-label="Langue / Language"><button data-lang="fr">FR</button><button data-lang="en">EN</button></div></header>
 
 <main>
-<div class="uni" role="group" aria-label="Univers"><button data-u="a" aria-pressed="true">Assiette</button><button data-u="c" aria-pressed="false">Corps</button><button data-u="m" aria-pressed="false">Maison</button></div>
+<div class="uni" role="group" aria-label="Univers"><button data-u="a" aria-pressed="true">Assiette</button><button data-u="c" aria-pressed="false">Corps</button><button data-u="m" aria-pressed="false">Maison</button><button data-u="v" aria-pressed="false">Mode</button><button data-u="n" aria-pressed="false">Animaux</button></div>
 <p id="univers-sub" class="muted"></p>
 <!-- Scanner -->
 <section class="view" id="v-scan">
@@ -295,10 +296,11 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
   </form>
 </div></div>
 
-<script src="data.js?v=20261128d"></script>
-<script src="i18n.js?v=20261128d"></script>
-<script src="app.js?v=20261128d"></script>
-<script src="extension.js?v=20261128d"></script>
+<script src="data.js?v=20261128e"></script>
+<script src="i18n.js?v=20261128e"></script>
+<script src="app.js?v=20261128e"></script>
+<script src="extension.js?v=20261128e"></script>
+<script src="mode.js?v=20261128e"></script>
 <script data-goatcounter="https://justeuneassiette.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

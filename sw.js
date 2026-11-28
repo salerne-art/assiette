@@ -2,10 +2,10 @@
    - Fichiers de l'appli : version en ligne en priorité, copie du téléphone seulement hors ligne.
    - Outils de lecture (photo, code-barres) et polices : gardés après le premier téléchargement.
    - Bases de produits en ligne : jamais gardées ici (l'appli garde elle-même les produits déjà scannés). */
-const VERSION = 'assiette-2026-11-28-d';
-const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'i18n.js', 'extension.js', 'logo.png', 'icon-192.png', 'icon-512.png', 'icon.svg', 'manifest.webmanifest'];
+const VERSION = 'assiette-2026-11-28-e';
+const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'i18n.js', 'extension.js', 'mode.js', 'logo.png', 'icon-192.png', 'icon-512.png', 'icon.svg', 'manifest.webmanifest'];
 const TOOLS = ['cdn.jsdelivr.net', 'unpkg.com', 'tessdata.projectnaptha.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
-const DATA = ['openfoodfacts.org', 'openbeautyfacts.org', 'openproductsfacts.org'];
+const DATA = ['openfoodfacts.org', 'openbeautyfacts.org', 'openproductsfacts.org', 'openpetfoodfacts.org'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
