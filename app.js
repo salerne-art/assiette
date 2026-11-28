@@ -124,7 +124,7 @@ function nutColor(ev, p){
   return null;
 }
 function personVerdict(ev, person){
-  const lines = person.profiles.filter(p => PROFILES[p].kind !== 'info').map(p => ({p, c: profileColor(ev, p, person)}));
+  const lines = person.profiles.filter(p => !['info','sens'].includes(PROFILES[p].kind)).map(p => ({p, c: profileColor(ev, p, person)}));
   if (ev.q != null) lines.push({p:'qualite', c: ev.q});
   const known = lines.filter(l => l.c != null);
   const worst = known.length ? Math.max(...known.map(l => l.c)) : null;
@@ -136,6 +136,70 @@ let people = store.get('tablee', null);
 if (people) people.forEach(p => { p.profiles = (p.profiles || []).filter(x => PROFILES[x]); p.ok = p.ok || []; });
 const savePeople = () => store.set('tablee', people);
 const me = () => people[0];
+
+
+/* ---------- TSA : aliments sûrs et textures, sans jugement ---------- */
+const XL = (f, e) => LANG === 'en' ? e : f;
+const TEXTURES = {
+  croquant: [XL('Croquant','Crunchy'), ['chips','biscuit','cracker','crackers','cereales','muesli','croquant','pomme','carotte crue','noix','amande','noisette','grille','pain grille','biscotte','gaufrette']],
+  moelleux: [XL('Moelleux','Soft'), ['pain de mie','brioche','gateau','madeleine','cake','moelleux','crepe','pancake','pain']],
+  lisse: [XL('Lisse, crémeux','Smooth, creamy'), ['yaourt','puree','compote','creme','veloute','fromage blanc','petit suisse','mousse','soupe mixee','houmous']],
+  fondant: [XL('Fondant','Melting'), ['chocolat','fromage fondu','beurre','glace','fondant']],
+  juteux: [XL('Juteux','Juicy'), ['orange','raisin','tomate','pasteque','melon','fraise','peche','poire']],
+  filandreux: [XL('Filandreux','Stringy'), ['celeri branche','poireau','ananas','effiloche','haricot vert','asperge','mangue']],
+  grains: [XL('Petits grains','Grainy'), ['semoule','couscous','quinoa','riz','lentille','taboule','graines','grumeleux']],
+  melange: [XL('Mélangé, en sauce','Mixed, in sauce'), ['sauce','gratin','lasagne','ragout','curry','bolognaise','soupe','hachis','ratatouille','blanquette','salade composee']],
+  gluant: [XL('Gluant, visqueux','Slimy'), ['gombo','huitre','champignon','aubergine cuite','oeuf mollet','oeuf a la coque']]
+};
+function texturesOf(ev){
+  const t = norm(ev.title + ' ' + (ev.text || ''));
+  const out = Object.keys(TEXTURES).filter(k => TEXTURES[k][1].some(w => t.includes(' ' + norm(w).trim() + ' ')));
+  if (ev.source === 'plat' && !out.includes('melange')) out.push('melange');
+  return out;
+}
+const hasTsa = p => (p.profiles || []).includes('tsa');
+function sensFor(ev, p){
+  const s = p.tsa || {safe: [], like: [], dislike: []};
+  const t = norm(ev.title + ' ' + (ev.text || ''));
+  const safe = (s.safe || []).filter(x => x && t.includes(' ' + norm(x).trim() + ' '));
+  const tex = texturesOf(ev);
+  return {safe, liked: tex.filter(x => (s.like || []).includes(x)), refused: tex.filter(x => (s.dislike || []).includes(x)), tex};
+}
+function sensBlock(ev){
+  const who = people.filter(hasTsa); if (!who.length || ev.empty) return '';
+  const lines = who.map(p => {
+    const r = sensFor(ev, p), bits = [];
+    if (r.safe.length) bits.push(XL('aliment sûr ✓ (','safe food ✓ (') + r.safe.join(', ') + ')');
+    if (r.liked.length) bits.push(XL('texture aimée : ','liked texture: ') + r.liked.map(k => TEXTURES[k][0].toLowerCase()).join(', '));
+    if (r.refused.length) bits.push(XL('texture souvent refusée : ','often refused texture: ') + r.refused.map(k => TEXTURES[k][0].toLowerCase()).join(', '));
+    if (!bits.length) bits.push(r.tex.length ? XL('texture probable : ','likely texture: ') + r.tex.map(k => TEXTURES[k][0].toLowerCase()).join(', ') : XL('rien de repéré','nothing spotted'));
+    return `<li><b>${esc(p.name)}</b><span class="muted" style="width:100%;font-size:14px">${esc(bits.join(' · '))}</span></li>`;
+  });
+  return `<h3>${XL('Côté sensoriel','Sensory side')}</h3><ul class="table-list">${lines.join('')}</ul><p class="muted" style="font-size:13px">${XL('Textures probables, devinées d’après le nom et les ingrédients. Sans jugement : chacun son rythme.','Likely textures, guessed from the name and ingredients. No judgement: everyone at their own pace.')}</p>`;
+}
+function sensEditor(id){
+  const p = people.find(x => x.id === id); if (!p) return;
+  const s = p.tsa = p.tsa || {safe: [], like: [], dislike: []};
+  const state = k => s.like.includes(k) ? 'like' : s.dislike.includes(k) ? 'dislike' : '';
+  $('#result-body').innerHTML = `<h2>${XL('Sensoriel : ','Sensory: ')}${esc(p.name)}</h2>
+    <p class="lead">${XL('Notez ses aliments sûrs et ses textures. L’appli les repérera dans chaque scan et dans le panier.','Note their safe foods and textures. The app will spot them in every scan and in the basket.')}</p>
+    <h3>${XL('Aliments sûrs','Safe foods')}</h3><textarea id="tsa-safe" placeholder="${XL('Ex. : pâtes, jambon, pain de mie, compote de pomme','E.g. pasta, ham, sliced bread, apple sauce')}">${esc(s.safe.join(', '))}</textarea>
+    <h3>${XL('Textures','Textures')}</h3><p class="muted" style="font-size:14px">${XL('Touchez une texture : une fois = aimée, deux fois = refusée, trois fois = neutre.','Tap a texture: once = liked, twice = refused, three times = neutral.')}</p>
+    <div id="tsa-tex">${Object.keys(TEXTURES).map(k => `<button class="chip tex ${state(k)}" data-tex="${k}">${esc(TEXTURES[k][0])}</button>`).join('')}</div>
+    <button class="btn" id="tsa-save" data-pid="${esc(id)}">${XL('Enregistrer','Save')}</button>`;
+  $('#result').hidden = false; document.body.classList.add('sheet-open');
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tex]');
+  if (t){ t.classList.toggle('like', !t.classList.contains('like') && !t.classList.contains('dislike')) || (t.classList.contains('dislike') ? t.classList.remove('dislike') : (t.classList.remove('like'), t.classList.add('dislike'))); return; }
+  const b = e.target.closest('#tsa-save, [data-sens]'); if (!b) return;
+  if (b.dataset.sens) return sensEditor(b.dataset.sens);
+  const p = people.find(x => x.id === b.dataset.pid); if (!p) return;
+  p.tsa = {safe: $('#tsa-safe').value.split(/,|\n/).map(x => x.trim()).filter(Boolean),
+    like: [...document.querySelectorAll('#tsa-tex .like')].map(x => x.dataset.tex),
+    dislike: [...document.querySelectorAll('#tsa-tex .dislike')].map(x => x.dataset.tex)};
+  savePeople(); $('#result').hidden = true; document.body.classList.remove('sheet-open'); renderPeople();
+});
 
 /* ---------- Rendu d'un résultat ---------- */
 const COLORS = ['vert','jaune','orange','rouge'];
@@ -209,6 +273,7 @@ function renderResult(ev){
   nutProfiles.forEach(p => { const c = profileColor(ev, p, m); h += gauge(PROFILES[p].n, c, NUT_WORDS[c], PROFILES[p].d); });
   if (ev.bio != null) h += `<p class="badge ${ev.bio ? 'bio' : ''}">${ev.bio ? T('Bio') : T('Non bio')}<span>${T('Information de qualité, sans effet sur la jauge histamine.')}</span></p>`;
   h += nutritionBlock(ev, m);
+  h += sensBlock(ev);
 
   if (people.length > 1){
     h += `<h3>${T('À la tablée')}</h3><ul class="table-list">` + people.map(p => {
@@ -666,6 +731,9 @@ function renderBasket(){
     const miss = ['prot','leg','fec'].filter(f => !ok[f]).map(f => FAM[f].toLowerCase());
     const prof = p.profiles.map(x => PROFILES[x].n).join(', ');
     return `<li>${dot(meal ? 0 : ok.prot || ok.leg ? 1 : 3)}<div><b>${esc(p.name)}</b>${prof ? ` <small style="display:inline">· ${esc(prof)}</small>` : ''}<p class="muted" style="margin:2px 0 0;font-size:14px">${meal ? BL('De quoi faire un repas','Enough for a meal') + (ok.fec ? '' : BL(' (sans féculent adapté)',' (no suitable starch)')) : BL('Il manque : ','Missing: ') + esc(miss.join(', '))}</p></div></li>`;
+  }).join('') + people.filter(hasTsa).map(p => {
+    const found = [...new Set(evs.flatMap(({ev}) => sensFor(ev, p).safe))];
+    return `<li>${dot(found.length ? 0 : 1)}<div><b>${esc(p.name)}</b> <small style="display:inline">· ${BL('aliments sûrs','safe foods')}</small><p class="muted" style="margin:2px 0 0;font-size:14px">${found.length ? esc(found.join(', ')) : BL('Aucun aliment sûr dans le panier pour l’instant','No safe food in the basket yet')}</p></div></li>`;
   }).join('') + `</ul><p class="source">${BL("Estimation par familles d'aliments, d'après les produits gardés et les profils de chacun. Un produit convient s'il est vert ou jaune pour la personne.","Estimated from food families, the kept products and each person's profiles. A product suits someone if it is green or yellow for them.")}</p>
     <button class="link" id="basket-clear">${BL('Vider le panier','Empty the basket')}</button>`;
   box.innerHTML = h;
@@ -772,7 +840,7 @@ function profileChecks(name, sel){
 }
 function renderPeople(){
   setTimeout(renderBasket); setTimeout(renderShare);
-  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div>${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</li>`).join('');
+  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center">${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`).join('');
 }
 $('#people').addEventListener('click', e => {
   const b = e.target.closest('[data-del]'); if (!b) return;

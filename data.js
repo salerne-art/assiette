@@ -176,6 +176,7 @@ window.PROFILES = {
   ceto: {n:"Cétogène", kind:"nut", d:"Glucides pour 100 g."},
   healthy: {n:"Corps healthy", kind:"info", d:"Calories, sucres, gras et fibres, simplement pour savoir. Aucun objectif, aucune injonction."},
   diabete: {n:"Diabète", kind:"info", d:"Les glucides par portion, clairement. Aucun calcul de dose : on suit les conseils de son équipe soignante."},
+  tsa: {n:"TSA, sensibilités sensorielles", kind:"sens", d:"Aliments sûrs, textures aimées ou refusées. Sans jugement : chacun son rythme."},
   libre: {n:"Sans contrainte", kind:"none", d:"Seule la jauge qualité s'affiche."}
 };
 

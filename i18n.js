@@ -209,6 +209,7 @@ const PROF_EN = {
   ceto: ["Ketogenic","Carbohydrates per 100 g."],
   healthy: ["Healthy body","Calories, sugars, fat and fibre, simply to know. No targets, no pressure."],
   diabete: ["Diabetes","Carbohydrates per portion, clearly. No dose calculation: follow your care team's advice."],
+  tsa: ["Autism, sensory needs","Safe foods, liked or refused textures. No judgement: everyone at their own pace."],
   libre: ["No restrictions","Only the quality gauge is shown."]
 };
 const MES_EN = [
