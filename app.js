@@ -201,6 +201,39 @@ document.addEventListener('click', e => {
   savePeople(); $('#result').hidden = true; document.body.classList.remove('sheet-open'); renderPeople();
 });
 
+
+/* ---------- Goûts : j'aime, je n'aime pas (pour tout le monde) ---------- */
+const GL = (f, e) => LANG === 'en' ? e : f;
+function tasteHits(ev, p){
+  const g = p.gout || {}; const t = norm(ev.title + ' ' + (ev.text || ''));
+  const has = w => { const n = norm(w).trim(); return n && (t.includes(' ' + n + ' ') || t.includes(' ' + n + 's ') || t.includes(' ' + n + 'x ')); };
+  return {like: (g.like || []).filter(has), dislike: (g.dislike || []).filter(has)};
+}
+function tasteBlock(ev){
+  if (ev.empty) return '';
+  const rows = people.map(p => ({p, r: tasteHits(ev, p)})).filter(x => x.r.like.length || x.r.dislike.length);
+  if (!rows.length) return '';
+  return `<h3>${GL('Les goûts de chacun','Everyone’s tastes')}</h3><ul class="table-list">` + rows.map(({p, r}) => `<li><b>${esc(p.name)}</b><span class="muted" style="width:100%;font-size:14px">${esc([r.dislike.length ? GL('n’aime pas : ','dislikes: ') + r.dislike.join(', ') : '', r.like.length ? GL('aime : ','likes: ') + r.like.join(', ') + ' ✓' : ''].filter(Boolean).join(' · '))}</span></li>`).join('') + `</ul>`;
+}
+function tasteEditor(id){
+  const p = people.find(x => x.id === id); if (!p) return;
+  const g = p.gout = p.gout || {like: [], dislike: []};
+  $('#result-body').innerHTML = `<h2>${GL('Les goûts de ','Tastes of ')}${esc(p.name)}</h2>
+    <p class="lead">${GL('Pas une question de santé, simplement de plaisir. L’appli les signalera dans chaque scan, chaque plat et dans le panier.','Not a health matter, just pleasure. The app will flag them in every scan, every dish and in the basket.')}</p>
+    <h3>${GL('J’aime','I like')}</h3><textarea id="g-like" placeholder="${GL('Ex. : basilic, poulet, fraise','E.g. basil, chicken, strawberry')}">${esc(g.like.join(', '))}</textarea>
+    <h3>${GL('Je n’aime pas','I don’t like')}</h3><textarea id="g-dislike" placeholder="${GL('Ex. : ail, coriandre, olive','E.g. garlic, coriander, olive')}">${esc(g.dislike.join(', '))}</textarea>
+    <button class="btn" id="g-save" data-pid="${esc(id)}">${GL('Enregistrer','Save')}</button>`;
+  $('#result').hidden = false; document.body.classList.add('sheet-open');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-gout], #g-save'); if (!b) return;
+  if (b.dataset.gout) return tasteEditor(b.dataset.gout);
+  const p = people.find(x => x.id === b.dataset.pid); if (!p) return;
+  const split = v => v.split(/,|\n/).map(x => x.trim()).filter(Boolean);
+  p.gout = {like: split($('#g-like').value), dislike: split($('#g-dislike').value)};
+  savePeople(); $('#result').hidden = true; document.body.classList.remove('sheet-open'); renderPeople();
+});
+
 /* ---------- Rendu d'un résultat ---------- */
 const COLORS = ['vert','jaune','orange','rouge'];
 function gauge(label, c, word, hint){
@@ -274,6 +307,7 @@ function renderResult(ev){
   if (ev.bio != null) h += `<p class="badge ${ev.bio ? 'bio' : ''}">${ev.bio ? T('Bio') : T('Non bio')}<span>${T('Information de qualité, sans effet sur la jauge histamine.')}</span></p>`;
   h += nutritionBlock(ev, m);
   h += sensBlock(ev);
+  h += tasteBlock(ev);
 
   if (people.length > 1){
     h += `<h3>${T('À la tablée')}</h3><ul class="table-list">` + people.map(p => {
@@ -723,6 +757,7 @@ function renderBasket(){
   const evs = basket.map(it => ({it, ev: evaluate(it.args)}));
   h += `<ul class="table-list">` + evs.map(({it, ev}) => `<li style="display:block"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(it.t)}</b><button class="link" data-bdel="${it.id}">${BL('Retirer','Remove')}</button></div>
     <div class="tags"><em>${FAM[it.fam]}</em> <button class="link tol" data-bbio="${it.id}">${it.bio ? BL('Bio ✓','Organic ✓') : BL('Non bio','Not organic')}</button></div>
+    ${(() => { const d = people.map(p => ({p, r: tasteHits(ev, p)})).filter(x => x.r.dislike.length); return d.length ? `<p class="muted" style="margin:4px 0 0;font-size:13px">${esc(d.map(x => x.p.name + ' ' + GL('n’aime pas : ','dislikes: ') + x.r.dislike.join(', ')).join(' · '))}</p>` : ''; })()}
     <div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px">${people.map(p => `<span style="display:inline-flex;gap:6px;align-items:center;font-size:14px">${dot(personVerdict(ev, p).worst)}${esc(p.name)}</span>`).join('')}</div></li>`).join('') + `</ul>`;
   /* Bilan : de quoi faire un repas, personne par personne */
   h += `<h3>${BL('De quoi faire un repas ?','Enough for a meal?')}</h3><ul class="table-list">` + people.map(p => {
@@ -772,7 +807,9 @@ const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').repl
 const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
 function shareData(withAvoid){
   const avoid = withAvoid && window.EXT && EXT.mineLabels ? EXT.mineLabels() : [];
-  return {n: me().name, items: trusted.map(x => ({c: x.c, t: x.t, b: x.b})), free: store.get('confiance_libre', []), avoid};
+  const g = me().gout || {};
+  const tastes = document.querySelector('#share-taste') && $('#share-taste').checked;
+  return {n: me().name, items: trusted.map(x => ({c: x.c, t: x.t, b: x.b})), free: store.get('confiance_libre', []), avoid, dislike: tastes ? (g.dislike || []) : [], like: tastes ? (g.like || []) : []};
 }
 function shareText(d){
   const base = location.origin + location.pathname;
@@ -783,6 +820,8 @@ function shareText(d){
     d.free.forEach(x => lines.push('- ' + x));
   }
   if (d.avoid.length){ lines.push('', SL('Ce que j’évite :', 'What I avoid:')); d.avoid.forEach(x => lines.push('- ' + x)); }
+  if ((d.dislike || []).length) lines.push('', SL('Ce que je n’aime pas : ', 'What I don’t like: ') + d.dislike.join(', '));
+  if ((d.like || []).length) lines.push(SL('Ce que j’aime : ', 'What I like: ') + d.like.join(', '));
   lines.push('', SL('Avec l’appli, scannez en rayon : elle confirme si c’est le bon produit.', 'With the app, scan in the shop: it confirms whether it is the right product.'), base + '#liste=' + b64e(JSON.stringify(d)));
   return lines.join('\n');
 }
@@ -793,6 +832,7 @@ function renderShare(){
   h += trusted.length || free.length ? '<ul class="table-list">' + trusted.map(x => `<li style="justify-content:space-between"><span><b>${esc(x.t)}</b>${x.b ? ` <small style="display:inline">· ${esc(x.b)}</small>` : ''}</span><button class="link" data-tdel="${esc(x.c)}">${SL('Retirer','Remove')}</button></li>`).join('') + free.map((x, i) => `<li style="justify-content:space-between"><span>${esc(x)}</span><button class="link" data-fdel="${i}">${SL('Retirer','Remove')}</button></li>`).join('') + '</ul>' : `<div class="soft">${SL('Aucun produit de confiance pour l’instant.','No trusted product yet.')}</div>`;
   h += `<div class="row"><input type="text" id="free-item" placeholder="${SL('Ex. : huile d’olive Émile Noël, fruitée','E.g. Émile Noël olive oil, fruity')}" aria-label="${SL('Ajouter un produit','Add a product')}"><button class="btn alt" id="free-add" style="width:auto;padding:0 18px;margin:0">${SL('Ajouter','Add')}</button></div>
     <label class="check"><input type="checkbox" id="share-avoid"><span>${SL('Joindre ce que j’évite (ma liste de sensibilités)','Include what I avoid (my sensitivities list)')}<small>${SL('À vous de choisir : ce sont des informations personnelles.','Your choice: this is personal information.')}</small></span></label>
+    <label class="check"><input type="checkbox" id="share-taste" checked><span>${SL('Joindre mes goûts (j’aime, je n’aime pas)','Include my tastes (likes, dislikes)')}</span></label>
     <button class="btn" id="share-go">${SL('Partager ma liste','Share my list')}</button><div id="share-out"></div>`;
   if (friends.length) h += `<h3>${SL('Listes reçues','Lists received')}</h3><ul class="table-list">` + friends.map((f, i) => `<li style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(f.n)}</b><button class="link" data-frdel="${i}">${SL('Retirer','Remove')}</button></div><p class="muted" style="margin:4px 0 0;font-size:14px">${esc((f.items || []).map(x => x.t + (x.b ? ' (' + x.b + ')' : '')).concat(f.free || []).join(' · '))}</p>${(f.avoid || []).length ? `<p style="margin:4px 0 0;font-size:14px"><b>${SL('Évite : ','Avoids: ')}</b>${esc(f.avoid.join(', '))}</p>` : ''}</li>`).join('') + '</ul>';
   box.innerHTML = h;
@@ -822,6 +862,8 @@ function readSharedLink(){
     $('#result-body').innerHTML = `<h2>${SL('La liste de ','The list from ')}${esc(d.n)}</h2><p class="lead">${SL('Pour bien recevoir à table, en toute bienveillance.','To welcome them at your table, with care.')}</p>` +
       ((d.items || []).length || (d.free || []).length ? `<h3>${SL('Ses produits de confiance','Their trusted products')}</h3><ul class="table-list">` + (d.items || []).map(x => `<li><span><b>${esc(x.t)}</b>${x.b ? ` <small style="display:inline">· ${esc(x.b)}</small>` : ''}</span></li>`).join('') + (d.free || []).map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '') +
       ((d.avoid || []).length ? `<h3>${SL('Ce qu’il ou elle évite','What they avoid')}</h3><p>${esc(d.avoid.join(', '))}</p>` : '') +
+      ((d.dislike || []).length ? `<h3>${SL('Ce qu’il ou elle n’aime pas','What they don’t like')}</h3><p>${esc(d.dislike.join(', '))}</p>` : '') +
+      ((d.like || []).length ? `<h3>${SL('Ce qu’il ou elle aime','What they like')}</h3><p>${esc(d.like.join(', '))}</p>` : '') +
       `<div class="soft">${SL('Gardez cette liste : en rayon, quand vous scannerez un de ces produits, l’appli vous le confirmera.','Keep this list: in the shop, when you scan one of these products, the app will confirm it.')}</div><button class="btn" id="import-keep">${SL('Garder cette liste','Keep this list')}</button>`;
     $('#result').hidden = false; document.body.classList.add('sheet-open');
   } catch(e){}
@@ -840,7 +882,7 @@ function profileChecks(name, sel){
 }
 function renderPeople(){
   setTimeout(renderBasket); setTimeout(renderShare);
-  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center">${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`).join('');
+  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`).join('');
 }
 $('#people').addEventListener('click', e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
