@@ -102,6 +102,14 @@ function histFor(ev, person){
 /* Couleur d'un profil : 0 vert, 1 jaune, 2 orange, 3 rouge, null inconnu */
 function allergyText(ev){ return [ev.title, ev.text || '', (ev.foods || []).map(f => f.n).join(' ')].join(' '); }
 function profileColor(ev, p, person){
+  if (PROFILES[p].kind === 'enfant'){
+    if (!person || kidMonths(person) == null || ev.empty) return null;
+    return kidRules(person, allergyText(ev)).length ? 3 : 0;
+  }
+  if (PROFILES[p].kind === 'restr'){
+    if (!person || !((person.restr || {})[p] || []).length || ev.empty) return null;
+    return restrCheck(person, p, allergyText(ev)).length ? (p === 'enceinte' ? 3 : 2) : 0;
+  }
   if (PROFILES[p].kind === 'allergie'){
     if (!window.EXT || !person || !(person.allergies || []).length || ev.empty) return null;
     return EXT.allergyCheck(person.allergies, allergyText(ev)).direct.length ? 3 : 0;
@@ -246,7 +254,198 @@ document.addEventListener('click', e => {
   p.allergies = [...document.querySelectorAll('[data-al].on')].map(x => ({t: 'id', v: x.dataset.al}))
     .concat($('#al-free').value.split(/,|\n| et | and /).map(x => x.trim()).filter(Boolean).map(v => ({t: 'mot', v})));
   if (!p.profiles.includes('allergies')) p.profiles.push('allergies');
-  savePeople(); $('#result').hidden = true; document.body.classList.remove('sheet-open'); renderPeople(); renderProfileBar(); track('allergies-enregistrees');
+  savePeople(); $('#result').hidden = true; document.body.classList.remove('sheet-open'); renderPeople(); renderProfileBar(); track('allergies-enregistrees'); askRestr(p);
+});
+
+/* ---------- Enceinte, préménopause : ce que le médecin a indiqué, repéré dans les produits ----------
+   L'appli ne prescrit rien : la personne coche ou écrit ses propres consignes médicales. */
+const RQ = (f, e) => LANG === 'en' ? e : f;
+const RESTR = {
+  enceinte: [
+    ['laitcru', RQ('Lait cru, fromages au lait cru','Raw milk, raw-milk cheese'), ['lait cru','au lait cru','non pasteurise','unpasteurised','unpasteurized','raw milk']],
+    ['croute', RQ('Fromages à croûte fleurie ou lavée','Soft-rind cheese'), ['camembert','brie','coulommiers','carre de l est','munster','maroilles','livarot','pont l eveque','mont d or','vacherin','epoisses']],
+    ['rape', RQ('Fromage râpé','Grated cheese'), ['fromage rape','emmental rape','grated cheese']],
+    ['charcut', RQ('Rillettes, pâtés, foie gras, produits en gelée','Rillettes, pâtés, foie gras, jellied meats'), ['rillettes','pate de campagne','pate en croute','pate de foie','terrine','foie gras','en gelee','mousse de foie']],
+    ['charcru', RQ('Charcuterie crue (saucisson, jambon cru…)','Raw cured meat (salami, cured ham…)'), ['saucisson','jambon cru','jambon de bayonne','jambon de parme','serrano','chorizo','coppa','bresaola','viande des grisons','salami','prosciutto']],
+    ['viandecrue', RQ('Viande crue ou peu cuite','Raw or rare meat'), ['tartare','carpaccio','steak tartare','rare','saignant']],
+    ['fume', RQ('Poisson fumé, tarama','Smoked fish, taramasalata'), ['saumon fume','truite fumee','poisson fume','hareng fume','tarama','smoked salmon','smoked fish']],
+    ['crus', RQ('Poisson et coquillages crus','Raw fish and shellfish'), ['sushi','sashimi','maki','huitre','huitres','ceviche','tartare de saumon','tartare de thon','poke','oyster']],
+    ['germees', RQ('Graines germées','Sprouted seeds'), ['graines germees','germes de soja','pousses d alfalfa','alfalfa','sprouts']],
+    ['oeufcru', RQ('Œuf cru ou peu cuit','Raw or soft egg'), ['oeuf cru','mayonnaise maison','tiramisu','mousse au chocolat','oeuf coque','raw egg']],
+    ['alcool', RQ('Alcool','Alcohol'), ['alcool','vin','biere','rhum','cognac','champagne','vodka','whisky','liqueur','cidre','alcohol','wine','beer']],
+    ['cafeine', RQ('Caféine','Caffeine'), ['cafe','cafeine','the noir','the vert','cola','boisson energisante','guarana','coffee','caffeine','energy drink']],
+    ['reglisse', RQ('Réglisse','Liquorice'), ['reglisse','glycyrrhiza','liquorice','licorice']],
+    ['foie', RQ('Foie','Liver'), ['foie de veau','foie de volaille','foie de boeuf','foies de volaille','liver']],
+    ['predateur', RQ('Poissons prédateurs (espadon, requin…)','Predatory fish (swordfish, shark…)'), ['espadon','requin','marlin','lamproie','siki','swordfish','shark']],
+    ['soja', RQ('Soja','Soy'), ['soja','tofu','tempeh','soy']],
+    ['he', RQ('Huiles essentielles (soins)','Essential oils (skincare)'), ['huile essentielle','huiles essentielles','essential oil','leaf oil','flower oil','peel oil']],
+    ['retino', RQ('Rétinoïdes (soins)','Retinoids (skincare)'), ['retinol','retinal','retinyl palmitate','retinyl acetate','retinaldehyde','hydroxypinacolone retinoate']]
+  ],
+  premeno: [
+    ['alcool', RQ('Alcool','Alcohol'), ['alcool','vin','biere','rhum','cognac','champagne','vodka','whisky','liqueur','cidre','alcohol','wine','beer']],
+    ['cafeine', RQ('Caféine','Caffeine'), ['cafe','cafeine','the noir','the vert','cola','boisson energisante','guarana','coffee','caffeine','energy drink']],
+    ['epice', RQ('Plats épicés','Spicy food'), ['piment','harissa','cayenne','chili','curry fort','tabasco','sriracha','spicy']],
+    ['sucre', RQ('Sucres ajoutés','Added sugar'), ['sucre','sirop de glucose','glucose fructose','dextrose','sirop','sugar','syrup']],
+    ['sel', RQ('Sel en quantité','Lots of salt'), ['sel','sodium','salt']]
+  ]
+};
+Object.values(RESTR).forEach(l => l.forEach(r => { r[3] = r[2].map(k => ' ' + norm(k).trim() + ' '); }));
+const hasRestr = p => (p.profiles || []).filter(k => RESTR[k] && ((p.restr || {})[k] || []).length);
+function restrCheck(p, k, text){
+  const t = ' ' + norm(text).trim() + ' ', out = [];
+  ((p.restr || {})[k] || []).forEach(x => {
+    if (x.t === 'id'){ const r = RESTR[k].find(r => r[0] === x.v); if (r){ const m = r[2].filter((w, i) => t.includes(r[3][i])); if (m.length) out.push(r[1]); } }
+    else { const w = ' ' + norm(x.v).trim() + ' '; if (w.trim() && (t.includes(w) || t.includes(w.replace(/ $/, 's ')))) out.push(x.v); }
+  });
+  return out;
+}
+const RWHO = {enceinte: RQ('Grossesse','Pregnancy'), premeno: RQ('Préménopause','Perimenopause')};
+function restrBox(text){
+  const rows = [];
+  people.forEach(p => hasRestr(p).forEach(k => { const h = restrCheck(p, k, text); if (h.length) rows.push({p, k, h}); }));
+  return rows.map(({p, k, h}) => `<div class="${k === 'enceinte' ? 'algbox' : 'algcross'}"><b>${esc(RWHO[k])}${people.length > 1 ? ' · ' + esc(p.name) : ''}</b>${RQ('Contient ce que vous avez noté : ','Contains what you noted: ')}${esc(h.join(' ; '))}<small>${RQ('D’après vos propres consignes. En cas de doute, demandez à votre médecin ou à votre sage-femme.','Based on your own instructions. If in doubt, ask your doctor or midwife.')}</small></div>`).join('');
+}
+window.restrBox = restrBox;
+window.restrHits = text => people.flatMap(p => hasRestr(p).filter(k => k === 'enceinte').flatMap(k => restrCheck(p, k, text)));
+function restrEditor(id, k){
+  const p = people.find(x => x.id === id); if (!p || !RESTR[k]) return;
+  p.restr = p.restr || {}; const list = p.restr[k] = p.restr[k] || [];
+  const on = v => list.some(x => x.t === 'id' && x.v === v), free = list.filter(x => x.t !== 'id').map(x => x.v);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  $('#result-body').innerHTML = `<h2>${esc(PROFILES[k].n)}${people.length > 1 ? ' · ' + esc(p.name) : ''}</h2>
+    <p class="lead">${k === 'enceinte' ? RQ('Cochez ou écrivez ce que votre médecin ou votre sage-femme vous a indiqué d’éviter. L’appli ne décide rien : elle le repère pour vous dans les aliments, les plats et les soins.','Tick or write what your doctor or midwife told you to avoid. The app decides nothing: it spots it for you in food, dishes and skincare.') : RQ('Cochez ou écrivez ce que votre médecin vous a conseillé de limiter, ou ce que vous avez observé vous-même. L’appli ne décide rien : elle le repère pour vous.','Tick or write what your doctor advised you to limit, or what you noticed yourself. The app decides nothing: it spots it for you.')}</p>
+    ${k === 'premeno' ? `<div class="soft"><b>${RQ('Ce qui soutient cette période','What supports this stage')}</b><p style="margin:4px 0 0">${RQ('D’après sante.fr : assez de calcium et de vitamine D pour les os (laitages, sardines, maquereau, œufs, eaux minérales riches en calcium), assez de protéines pour les muscles (œufs, poissons, légumineuses), des légumes, des fruits, des céréales complètes ; moins d’ultra-transformé, d’alcool, et pas de caféine le soir. L’appli vous signale ces apports dans vos scans.','According to French public health guidance: enough calcium and vitamin D for the bones (dairy, sardines, mackerel, eggs, calcium-rich mineral water), enough protein for the muscles (eggs, fish, pulses), vegetables, fruit, wholegrains; less ultra-processed food and alcohol, and no caffeine in the evening. The app shows these in your scans.')}</p></div><h3>${RQ('À repérer pour vous','To spot for you')}</h3>` : ''}
+    <div class="algchips">${RESTR[k].map(r => `<button class="chip alg${on(r[0]) ? ' on' : ''}" data-rs="${r[0]}" aria-pressed="${on(r[0])}">${esc(r[1])}</button>`).join('')}</div>
+    <h3>${RQ('Autre chose ? Écrivez-le','Anything else? Write it')}</h3>
+    <div style="display:flex;gap:8px;align-items:flex-start"><textarea id="rs-free" style="flex:1" placeholder="${RQ('Séparez par des virgules','Separate with commas')}">${esc(free.join(', '))}</textarea>${SR ? `<button class="chip" id="rs-mic" aria-label="${RQ('Dicter','Dictate')}">🎤</button>` : ''}</div>
+    <button class="btn" id="rs-save" data-pid="${esc(id)}" data-k="${k}">${RQ('Enregistrer','Save')}</button>
+    <p class="source">${RQ('Ces informations restent uniquement sur ce téléphone.','This stays on this phone only.')}</p>`;
+  $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0;
+}
+function askRestr(p){ (p.profiles || []).filter(k => RESTR[k] && !((p.restr || {})[k] || []).length).slice(0, 1).forEach(k => restrEditor(p.id, k)); }
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-rs]');
+  if (c){ const now = !c.classList.contains('on'); c.classList.toggle('on', now); c.setAttribute('aria-pressed', now); return; }
+  if (e.target.closest('#rs-mic')){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition, r = new SR(), b = $('#rs-mic'), t = $('#rs-free');
+    r.lang = LANG === 'en' ? 'en-GB' : 'fr-FR'; b.classList.add('on');
+    r.onresult = ev => { t.value = (t.value.trim() ? t.value.trim() + ', ' : '') + ev.results[0][0].transcript; };
+    r.onend = () => b.classList.remove('on'); try { r.start(); } catch(err){ b.classList.remove('on'); }
+    return; }
+  const b = e.target.closest('[data-restr], #rs-save'); if (!b) return;
+  if (b.dataset.restr){ const [id, k] = b.dataset.restr.split('|'); return restrEditor(id, k); }
+  const p = people.find(x => x.id === b.dataset.pid); if (!p) return;
+  p.restr = p.restr || {};
+  p.restr[b.dataset.k] = [...document.querySelectorAll('[data-rs].on')].map(x => ({t: 'id', v: x.dataset.rs}))
+    .concat($('#rs-free').value.split(/,|\n/).map(x => x.trim()).filter(Boolean).map(v => ({t: 'mot', v})));
+  savePeople(); $('#result').hidden = true; document.body.classList.remove('sheet-open'); renderPeople();
+  const next = (p.profiles || []).find(k => RESTR[k] && k !== b.dataset.k && !(p.restr[k] || []).length); if (next) restrEditor(p.id, next);
+});
+
+/* Préménopause : repères d'apports, d'après sante.fr (calcium, vitamine D, protéines, aliments peu transformés). Aucun complément. */
+const PM_SUP = [
+  ['calcium', RQ('Calcium, pour les os','Calcium, for the bones'), ['lait','yaourt','yogourt','fromage','fromage blanc','sardine','sardines','amande','amandes','chou','brocoli','eau minerale','milk','yogurt','cheese','almond']],
+  ['vitd', RQ('Vitamine D, pour les os','Vitamin D, for the bones'), ['sardine','sardines','maquereau','hareng','saumon','truite','oeuf','oeufs','mackerel','herring','salmon','egg']],
+  ['prot', RQ('Protéines, pour les muscles','Protein, for the muscles'), ['oeuf','oeufs','poisson','poulet','dinde','viande','lentille','lentilles','pois chiche','pois chiches','haricot','yaourt','fromage blanc','egg','fish','chicken','lentil','chickpea','bean']],
+  ['fibres', RQ('Céréales complètes, légumineuses, légumes','Wholegrains, pulses, vegetables'), ['complet','complete','avoine','flocons d avoine','sarrasin','quinoa','lentille','lentilles','pois chiche','haricot','legume','legumes','wholegrain','wholemeal','oat','oats']]
+];
+PM_SUP.forEach(r => { r[3] = r[2].map(k => ' ' + norm(k).trim() + ' '); });
+function premenoBlock(ev){
+  if (ev.empty || !people.some(p => (p.profiles || []).includes('premeno'))) return '';
+  const t = ' ' + norm(allergyText(ev)).trim() + ' ';
+  const sup = PM_SUP.filter(r => r[3].some(k => t.includes(k))).map(r => r[1]);
+  const notes = [];
+  if (ev.nova === 4) notes.push(RQ('Produit ultra-transformé : à limiter, d’après les repères officiels.','Ultra-processed: best limited, according to official guidance.'));
+  if (!sup.length && !notes.length) return '';
+  return `<h3>${RQ('Préménopause, ménopause','Perimenopause, menopause')}</h3><div class="soft">${sup.length ? `<p style="margin:0 0 4px">${RQ('Apporte : ','Provides: ')}<b>${esc(sup.join(' · '))}</b></p>` : ''}${notes.map(n => `<p style="margin:0">${esc(n)}</p>`).join('')}<p class="muted" style="font-size:13px;margin:6px 0 0">${RQ('Repères généraux de santé publique, par l’alimentation seulement. Votre médecin reste la référence.','General public-health guidance, through food only. Your doctor remains the reference.')}</p></div>`;
+}
+
+/* ---------- Petite enfance : repères par âge (Santé publique France, 2021), nouveaux aliments, carnet des réactions ---------- */
+const KQ = (f, e) => LANG === 'en' ? e : f;
+const KID_RULES = [
+  {max: 12, n: KQ('Miel : pas avant 1 an','Honey: not before 1 year'), k: ['miel','honey']},
+  {max: 12, n: KQ('Boissons végétales à la place du lait : pas avant 1 an','Plant drinks instead of milk: not before 1 year'), k: ['boisson vegetale','lait d amande','lait de riz','lait d avoine','lait de soja','boisson a l avoine','boisson au riz','almond milk','oat milk','rice milk','soy milk']},
+  {max: 36, n: KQ('Soja : déconseillé avant 3 ans','Soy: not advised before 3 years'), k: ['soja','tofu','tempeh','soy']},
+  {max: 36, n: KQ('Viande, poisson, coquillages crus ou peu cuits, œufs crus : pas avant 3 ans','Raw or undercooked meat, fish, shellfish, raw eggs: not before 3 years'), k: ['tartare','carpaccio','sushi','sashimi','huitre','huitres','saumon fume','truite fumee','oeuf cru','oeufs crus','mousse au chocolat','mayonnaise maison','tiramisu','oeuf coque','raw egg','smoked salmon']},
+  {max: 60, n: KQ('Lait cru, fromages au lait cru : pas avant 5 ans (sauf pâtes pressées cuites : comté, gruyère, beaufort, emmental)','Raw milk, raw-milk cheese: not before 5 years (except hard cooked cheeses: comté, gruyère, beaufort, emmental)'), k: ['lait cru','au lait cru','raw milk','unpasteurised','non pasteurise'], ok: ['comte','gruyere','beaufort','emmental','abondance']}
+];
+KID_RULES.forEach(r => { r.keys = r.k.map(w => ' ' + norm(w).trim() + ' '); r.oks = (r.ok || []).map(w => ' ' + norm(w).trim() + ' '); });
+const hasKid = p => (p.profiles || []).includes('enfant');
+function kidMonths(p){ const b = (p.kid || {}).birth; if (!b) return null; const [y, m] = b.split('-').map(Number); const n = new Date(); return (n.getFullYear() - y) * 12 + (n.getMonth() + 1 - m); }
+function kidAge(mo){ return mo == null ? '' : mo < 24 ? KQ(mo + ' mois', mo + ' months') : KQ(Math.floor(mo / 12) + ' ans', Math.floor(mo / 12) + ' years'); }
+function kidRules(p, text){
+  const mo = kidMonths(p); if (mo == null) return [];
+  const t = ' ' + norm(text).trim() + ' ';
+  return KID_RULES.filter(r => mo < r.max && r.keys.some(k => t.includes(k)) && !r.oks.some(k => t.includes(k))).map(r => r.n);
+}
+function kidPieces(ev){ return String(ev.text || '').split(/[,;()\n]+/).map(x => x.replace(/\d+[.,]?\d*\s*%/g, '').replace(/^\s*(ingr[ée]dients?|composition)\s*:?/i, '').trim()).filter(x => x && x.length < 50 && !/^(eau|water|sel|salt)$/i.test(x)); }
+function kidNew(p, ev){ const intro = ((p.kid || {}).intro || []).map(x => norm(x).trim()).filter(Boolean); return kidPieces(ev).filter(x => { const n = norm(x).trim(); return !intro.some(i => n.includes(i) || i.includes(n)); }); }
+const KID_ALLERG = ['oeuf','poisson','arachide','coque'].map(v => ({t: 'id', v}));
+const RTYPES = [KQ('Coliques','Colic'), KQ('Rougeurs, plaques','Redness, rash'), KQ('Vomissements','Vomiting'), KQ('Diarrhée','Diarrhoea'), KQ('Constipation','Constipation'), KQ('Pleurs, inconfort','Crying, discomfort'), KQ('Autre','Other')];
+function kidAlert(p){
+  const rs = (p.kid || {}).reacts || [], since = Date.now() - 30 * 864e5, recent = rs.filter(r => r.d >= since);
+  return recent.length >= 3 ? `<div class="algcross"><b>${KQ('Plusieurs réactions notées','Several reactions noted')}</b>${KQ(`${recent.length} réactions ces 30 derniers jours. Il serait bon de prendre rendez-vous avec votre médecin ou votre pédiatre pour faire le point, en lui montrant ce carnet.`, `${recent.length} reactions in the last 30 days. It would be good to book an appointment with your doctor or paediatrician to review them, showing them this log.`)}</div>` : '';
+}
+const KID_URGENT = KQ('En cas de gêne pour respirer, de gonflement du visage ou des lèvres, ou de malaise : appelez le 15 (ou le 112).','If breathing is difficult, the face or lips swell, or the child seems unwell: call emergency services (112 in Europe).');
+function kidBlock(ev){
+  if (ev.empty) return '';
+  const kids = people.filter(hasKid); if (!kids.length) return '';
+  const text = allergyText(ev);
+  return `<h3>${KQ('Petite enfance','Early childhood')}</h3>` + kids.map(p => {
+    const mo = kidMonths(p), rules = kidRules(p, text), nw = kidNew(p, ev);
+    const al = window.EXT ? EXT.allergyCheck(KID_ALLERG, nw.join(', ')).direct : [];
+    let h = `<div class="soft"><b>${esc(p.name)}${mo != null ? ' · ' + esc(kidAge(mo)) : ''}</b>`;
+    if (mo == null) h += `<p style="margin:4px 0 0">${KQ('Indiquez son mois de naissance pour avoir les repères de son âge.','Add the birth month to get guidance for this age.')} <button class="link" data-kid="${esc(p.id)}">${KQ('Compléter','Complete')}</button></p>`;
+    else if (mo < 4) h += `<p style="margin:4px 0 0">${KQ('Avant 4 mois, le lait suffit : la diversification commence entre 4 et 6 mois, selon Santé publique France.','Before 4 months, milk is enough: French public health guidance starts solids between 4 and 6 months.')}</p>`;
+    h += rules.map(r => `<p class="algbox" style="margin:8px 0">${esc(r)}</p>`).join('');
+    if (mo != null && nw.length) h += `<p style="margin:6px 0 0">${KQ('Nouveaux aliments pour ','New foods for ')}${esc(p.name)} : <b>${esc(nw.join(', '))}</b></p>` + (al.length > 1 ? `<p class="muted" style="font-size:14px;margin:4px 0 0">${KQ('Plusieurs aliments souvent allergisants à la fois (','Several common allergens at once (')}${esc(al.join(', '))}${KQ(') : en les introduisant un par un, on repère plus facilement celui qui gêne.',') : introducing them one at a time makes it easier to spot the one that bothers.')}</p>` : '') + `<button class="link" data-kintro="${esc(p.id)}">${KQ('Marquer comme introduits','Mark as introduced')}</button>`;
+    h += ` <button class="link" data-kreact="${esc(p.id)}">${KQ('Noter une réaction','Note a reaction')}</button>` + kidAlert(p) + `</div>`;
+    return h;
+  }).join('') + `<p class="source">${KQ('Repères : Santé publique France, « Pas à pas, votre enfant mange comme un grand » (2021). Votre pédiatre reste la référence.','Guidance: Santé publique France, early-years feeding guide (2021). Your paediatrician remains the reference.')}</p>`;
+}
+function kidEditor(id){
+  const p = people.find(x => x.id === id); if (!p) return;
+  const k = p.kid = p.kid || {birth: '', intro: [], reacts: []}; k.reacts = k.reacts || [];
+  const common = {}; k.reacts.forEach(r => (r.ing || []).forEach(i => { const n = norm(i).trim(); if (n) common[n] = (common[n] || 0) + 1; }));
+  const rep = Object.entries(common).filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]);
+  $('#result-body').innerHTML = `<h2>${KQ('Petite enfance','Early childhood')} · ${esc(p.name)}</h2>
+    <label class="check" style="display:block"><b>${KQ('Mois de naissance','Birth month')}</b><input type="month" id="k-birth" value="${esc(k.birth || '')}" style="display:block;margin-top:6px;font:inherit;padding:8px;border-radius:10px;border:1.5px solid var(--line)"></label>
+    <h3>${KQ('Aliments déjà introduits','Foods already introduced')}</h3><textarea id="k-intro" placeholder="${KQ('Ex. : carotte, courgette, pomme, riz','E.g. carrot, courgette, apple, rice')}">${esc((k.intro || []).join(', '))}</textarea>
+    <h3>${KQ('Repères selon l’âge','Guidance by age')}</h3><ul class="qs">${KID_RULES.map(r => `<li>${esc(r.n)}</li>`).join('')}<li>${KQ('Les aliments souvent allergisants (œuf, arachide, poisson, gluten…) ne sont plus à retarder : on les introduit un par un.','Common allergens (egg, peanut, fish, gluten…) should no longer be delayed: introduce them one at a time.')}</li></ul>
+    <h3>${KQ('Carnet des réactions','Reaction log')}</h3>${kidAlert(p)}
+    ${k.reacts.length ? '<ul class="xlist">' + k.reacts.slice().reverse().map(r => `<li><span><b>${esc(new Date(r.d).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'fr-FR'))}</b> · ${esc(r.what)} · ${esc(r.type)}${r.note ? ' · ' + esc(r.note) : ''}</span></li>`).join('') + '</ul>' : `<p class="muted">${KQ('Aucune réaction notée.','No reaction noted.')}</p>`}
+    ${rep.length ? `<div class="soft"><b>${KQ('Revient dans plusieurs réactions','Appears in several reactions')}</b><p style="margin:4px 0 0">${esc(rep.map(([w, c]) => w + ' (' + c + ')').join(', '))}</p><p class="muted" style="font-size:13px;margin:4px 0 0">${KQ('Un point de départ à montrer au médecin, jamais une conclusion.','A starting point to show the doctor, never a conclusion.')}</p></div>` : ''}
+    <p class="muted" style="font-size:14px">${esc(KID_URGENT)}</p>
+    <button class="btn" id="k-save" data-pid="${esc(id)}">${KQ('Enregistrer','Save')}</button>
+    <p class="source">${KQ('Ces informations restent uniquement sur ce téléphone.','This stays on this phone only.')}</p>`;
+  $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0;
+}
+function kidReactForm(id){
+  const p = people.find(x => x.id === id); if (!p || !lastEv) return;
+  $('#result-body').innerHTML = `<h2>${KQ('Réaction de ','Reaction of ')}${esc(p.name)}</h2><p class="lead">${KQ('Après : ','After: ')}<b>${esc(lastEv.title)}</b></p>
+    <div class="algchips">${RTYPES.map(t => `<button class="chip alg" data-rtype="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <textarea id="k-note" placeholder="${KQ('Une précision ? (heure, intensité…)','Any detail? (time, intensity…)')}"></textarea>
+    <p class="muted" style="font-size:14px">${esc(KID_URGENT)}</p>
+    <button class="btn" id="k-rsave" data-pid="${esc(id)}">${KQ('Noter','Save')}</button>`;
+  $('#result').scrollTop = 0;
+}
+function askKid(p){ if (p && hasKid(p) && !(p.kid || {}).birth) kidEditor(p.id); }
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-rtype]'); if (t){ t.classList.toggle('on'); return; }
+  const b = e.target.closest('[data-kid], [data-kintro], [data-kreact], #k-save, #k-rsave'); if (!b) return;
+  if (b.dataset.kid) return kidEditor(b.dataset.kid);
+  if (b.dataset.kreact) return kidReactForm(b.dataset.kreact);
+  const p = people.find(x => x.id === (b.dataset.kintro || b.dataset.pid)); if (!p) return;
+  p.kid = p.kid || {birth: '', intro: [], reacts: []}; p.kid.reacts = p.kid.reacts || [];
+  if (b.dataset.kintro){ p.kid.intro = [...new Set((p.kid.intro || []).concat(kidNew(p, lastEv)))]; savePeople(); b.textContent = KQ('Ajoutés ✓','Added ✓'); b.disabled = true; return; }
+  if (b.id === 'k-rsave'){
+    const types = [...document.querySelectorAll('[data-rtype].on')].map(x => x.dataset.rtype);
+    p.kid.reacts.push({d: Date.now(), what: lastEv.title, ing: kidPieces(lastEv).slice(0, 30), type: types.join(', ') || KQ('Réaction','Reaction'), note: $('#k-note').value.trim()});
+    savePeople(); return kidEditor(p.id);
+  }
+  p.kid.birth = $('#k-birth').value; p.kid.intro = $('#k-intro').value.split(/,|\n/).map(x => x.trim()).filter(Boolean);
+  if (!p.profiles.includes('enfant')) p.profiles.push('enfant');
+  savePeople(); $('#result').hidden = true; document.body.classList.remove('sheet-open'); renderPeople();
 });
 
 /* ---------- Goûts : j'aime, je n'aime pas (pour tout le monde) ---------- */
@@ -505,7 +704,7 @@ function openProfile(){
 document.addEventListener('click', e => { if (e.target.closest('#edit-profile')) openProfile(); });
 function compareBlock(ev){
   if (ev.empty) return '';
-  const rows = Object.keys(PROFILES).filter(p => !['info','none','sens','cycle','fer','allergie'].includes(PROFILES[p].kind)).map(p => {
+  const rows = Object.keys(PROFILES).filter(p => !['info','none','sens','cycle','fer','allergie','restr','enfant'].includes(PROFILES[p].kind)).map(p => {
     const c = profileColor(ev, p, {profiles: [p], ok: [], name: ''});
     return {p, c};
   });
@@ -582,11 +781,15 @@ function renderResult(ev){
     const v = personVerdict(ev, m).worst, c = ev.empty ? null : v;
     const flagged = ev.foods.filter(f => f.l >= 2).map(f => f.n).concat(ev.adds.filter(x => x.c === 'hist').map(x => x.n));
     const ad = window.EXT && m.profiles.includes('allergies') ? EXT.allergyCheck(m.allergies, allergyText(ev)).direct : [];
-    const word = ad.length ? (LANG === 'en' ? 'Warning: contains one of your allergies' : 'Attention : contient une de vos allergies') : VERDICT(c);
+    const rh = window.restrHits(allergyText(ev));
+    const word = !ad.length && rh.length && !ev.empty ? (LANG === 'en' ? 'Contains something you noted to avoid' : 'Contient ce que vous avez noté d’éviter') : ad.length ? (LANG === 'en' ? 'Warning: contains one of your allergies' : 'Attention : contient une de vos allergies') : VERDICT(c);
     const say = [ev.title, word].concat(ad.length ? [(LANG === 'en' ? 'Allergy: ' : 'Allergie : ') + ad.join(', ')] : []).concat(flagged.length ? [(LANG === 'en' ? 'Points of attention: ' : 'Points d\'attention : ') + flagged.join(', ')] : []).join('. ');
     h += verdictHTML(ad.length ? 3 : c, word, say);
   }
   if (window.EXT && !ev.empty) h += EXT.allergyBox(allergyText(ev));
+  if (!ev.empty) h += restrBox(allergyText(ev));
+  h += premenoBlock(ev);
+  h += kidBlock(ev);
   if (ev.empty) h += `<div class="soft">${T("Nous n'avons pas trouvé assez d'informations pour vous répondre. Vous pouvez photographier la liste d'ingrédients, ou la taper.")}</div>`;
   if (histProfiles.length){
     const c = Math.max(...histProfiles.map(p => profileColor(ev, p, m)));
@@ -1363,7 +1566,7 @@ function profileChecks(name, sel){
 }
 function renderPeople(){
   setTimeout(renderBasket); setTimeout(renderShare); setTimeout(renderTrip);
-  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${(p.profiles || []).includes('allergies') ? `<button class="link" data-allerg="${esc(p.id)}">${AL_('Allergies','Allergies')}</button>` : ''}<button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasCycle(p) ? `<button class="link" data-cycle="${esc(p.id)}">${CL('Cycle','Cycle')}</button>` : ''}${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`).join('');
+  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${hasKid(p) ? `<button class="link" data-kid="${esc(p.id)}">${KQ('Petite enfance','Early childhood')}</button>` : ''}${(p.profiles || []).filter(k => RESTR[k]).map(k => `<button class="link" data-restr="${esc(p.id)}|${k}">${esc(RWHO[k])}</button>`).join('')}${(p.profiles || []).includes('allergies') ? `<button class="link" data-allerg="${esc(p.id)}">${AL_('Allergies','Allergies')}</button>` : ''}<button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasCycle(p) ? `<button class="link" data-cycle="${esc(p.id)}">${CL('Cycle','Cycle')}</button>` : ''}${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`).join('');
 }
 $('#people').addEventListener('click', e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
@@ -1373,14 +1576,14 @@ $('#person-form').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('#person-name').value.trim(); if (!name) return;
   const profiles = [...document.querySelectorAll('[name=newp]:checked')].map(x => x.value).filter(x => x !== 'libre');
-  const np = {id: 'p' + Date.now(), name, profiles}; people.push(np); savePeople(); setTimeout(() => askAllergies(np), 50);
+  const np = {id: 'p' + Date.now(), name, profiles}; people.push(np); savePeople(); setTimeout(() => { askAllergies(np); if (!document.querySelector('#al-save')) askRestr(np); if (!document.querySelector('#al-save, #rs-save')) askKid(np); }, 50);
   e.target.reset(); renderPeople(); $('#me-msg').textContent = T('{n} rejoint la tablée.', {n: name});
 });
 $('#me-form').addEventListener('submit', e => {
   e.preventDefault();
   me().name = $('#me-name').value.trim() || T('Moi');
   me().profiles = [...document.querySelectorAll('[name=mep]:checked')].map(x => x.value).filter(x => x !== 'libre');
-  savePeople(); renderPeople(); renderSearch(); renderDay(); renderProfileBar(); $('#me-msg').textContent = T('Votre profil est enregistré.'); askAllergies(me());
+  savePeople(); renderPeople(); renderSearch(); renderDay(); renderProfileBar(); $('#me-msg').textContent = T('Votre profil est enregistré.'); askAllergies(me()); if (!document.querySelector('#al-save')) askRestr(me()); if (!document.querySelector('#al-save, #rs-save')) askKid(me());
 });
 
 /* ---------- Onglets ---------- */
@@ -1409,7 +1612,7 @@ if (!people){
   $('#welcome-form').addEventListener('submit', e => {
     e.preventDefault();
     const profiles = [...document.querySelectorAll('[name=wp]:checked')].map(x => x.value).filter(x => x !== 'libre');
-    people = [{id: 'moi', name: $('#w-name').value.trim() || T('Moi'), profiles}]; savePeople(); start(); askAllergies(me());
+    people = [{id: 'moi', name: $('#w-name').value.trim() || T('Moi'), profiles}]; savePeople(); start(); askAllergies(me()); if (!document.querySelector('#al-save')) askRestr(me()); if (!document.querySelector('#al-save, #rs-save')) askKid(me());
   });
 } else start();
 

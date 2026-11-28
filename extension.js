@@ -119,6 +119,7 @@ function parse(txt){
 const AG = {
   food: L('Aliments : les 14 allergènes officiels','Food: the 14 official allergens'),
   food2: L('Autres aliments','Other foods'),
+  add: L('Additifs et colorants (codes E)','Additives and colours (E numbers)'),
   skin: L('Peau, maquillage, maison','Skin, make-up, home'),
   env: L("Environnement (ce ne sont pas des ingrédients)","Environment (these are not ingredients)")
 };
@@ -132,7 +133,15 @@ const AL = [
   {id:'legum', g:'food2', n:L('Pois, lentilles, pois chiches','Peas, lentils, chickpeas'), k:['pois','petits pois','pois chiche','pois chiches','lentille','lentilles','proteine de pois','houmous','falafel','pea','peas','pea protein','lentil','lentils','chickpea','chickpeas','hummus']},
   {id:'sarrasin', g:'food2', n:L('Sarrasin','Buckwheat'), k:['sarrasin','ble noir','galette de ble noir','buckwheat','fagopyrum esculentum']},
   {id:'mais', g:'food2', n:L('Maïs','Corn'), k:['mais','farine de mais','amidon de mais','polenta','corn','maize','cornstarch','zea mays']},
-  {id:'carmin', g:'skin', n:L('Carmin, cochenille (E120)','Carmine, cochineal (E120)'), k:['carmin','cochenille','acide carminique','e120','e 120','ci 75470','carmine','cochineal','carminic acid'], note:L("Colorant rouge d'origine animale : rouges à lèvres, fards, mais aussi bonbons, yaourts et charcuterie.","A red colour of animal origin: lipsticks, blushes, but also sweets, yoghurts and cured meats.")},
+  {id:'e171', g:'add', n:L('E171 · dioxyde de titane','E171 · titanium dioxide'), k:['e171','e 171','dioxyde de titane','titanium dioxide','ci 77891'], note:L("Blanchissant. Interdit dans l'alimentation en Europe depuis 2022, mais toujours présent dans les dentifrices, crèmes solaires, fonds de teint, fards et peintures, souvent sous le nom CI 77891.","Whitener. Banned in food in Europe since 2022, but still found in toothpaste, sunscreen, foundation, make-up and paint, often listed as CI 77891.")},
+  {id:'e172', g:'add', n:L('E172 · oxydes de fer','E172 · iron oxides'), k:['e172','e 172','oxyde de fer','oxydes de fer','oxydes et hydroxydes de fer','iron oxide','iron oxides','ci 77491','ci 77492','ci 77499'], note:L("Colorants rouges, jaunes ou noirs. Dans l'alimentation (E172) et dans le maquillage, sous les noms CI 77491, CI 77492 et CI 77499.","Red, yellow or black colours. In food (E172) and in make-up, listed as CI 77491, CI 77492 and CI 77499.")},
+  {id:'e102', g:'add', n:L('E102 · tartrazine','E102 · tartrazine'), k:['e102','e 102','tartrazine','ci 19140']},
+  {id:'e110', g:'add', n:L('E110 · jaune orangé S','E110 · sunset yellow'), k:['e110','e 110','jaune orange s','sunset yellow','ci 15985']},
+  {id:'e129', g:'add', n:L('E129 · rouge allura','E129 · allura red'), k:['e129','e 129','rouge allura','allura red','ci 16035']},
+  {id:'benzoates', g:'add', n:L('E210 à E213 · benzoates','E210 to E213 · benzoates'), k:['e210','e 210','e211','e 211','e212','e 212','e213','e 213','acide benzoique','benzoate de sodium','benzoate de potassium','benzoic acid','sodium benzoate','potassium benzoate']},
+  {id:'glutamate', g:'add', n:L('E621 · glutamate','E621 · glutamate'), k:['e620','e 620','e621','e 621','e622','e 622','e623','e 623','e624','e 624','e625','e 625','glutamate','glutamate monosodique','monosodium glutamate','msg']},
+  {id:'e407', g:'add', n:L('E407 · carraghénanes','E407 · carrageenan'), k:['e407','e 407','carraghenane','carraghenanes','carrageenan']},
+  {id:'carmin', g:'add', n:L('Carmin, cochenille (E120)','Carmine, cochineal (E120)'), k:['carmin','cochenille','acide carminique','e120','e 120','ci 75470','carmine','cochineal','carminic acid'], note:L("Colorant rouge d'origine animale : rouges à lèvres, fards, mais aussi bonbons, yaourts et charcuterie.","A red colour of animal origin: lipsticks, blushes, but also sweets, yoghurts and cured meats.")},
   {id:'parfum', g:'skin', ref:'parfum'},
   {id:'perou', g:'skin', n:L('Baume du Pérou','Balsam of Peru'), k:['baume du perou','myroxylon pereirae','balsam peru','balsam of peru','myroxylon balsamum'], note:L("Résine parfumée, allergène de contact fréquent ; il partage des molécules avec la cannelle, le clou de girofle et la vanille.","A scented resin and a common contact allergen; it shares molecules with cinnamon, clove and vanilla.")},
   {id:'nickel', g:'skin', n:L('Nickel','Nickel'), k:['nickel','nickel sulfate','sulfate de nickel'], note:L("Rarement écrit dans une composition : il vient surtout du contact (bijoux, boucles, boutons, ustensiles). Les fards peuvent en contenir des traces non déclarées.","Rarely written in an ingredient list: it mostly comes from contact (jewellery, buckles, buttons, utensils). Make-up can contain undeclared traces.")},
@@ -155,7 +164,10 @@ const alLabel = x => x.t === 'id' ? (alById[x.v] ? alById[x.v].n : x.v) : x.v;
 function allergyCheck(list, text){
   const t = norm(text), direct = [], cross = [];
   (list || []).forEach(x => {
-    if (x.t !== 'id'){ const w = norm(x.v); if (w.trim() && (t.includes(w) || t.includes(norm(x.v + 's')))) direct.push(x.v); return; }
+    if (x.t !== 'id'){
+      const w = norm(x.v), ec = w.trim().match(/^e ?(\d{3}[a-z]?)$/);
+      const ws = ec ? [' e' + ec[1] + ' ', ' e ' + ec[1] + ' '] : [w, norm(x.v + 's')];
+      if (w.trim() && ws.some(v => t.includes(v))) direct.push(ec ? 'E' + ec[1].toUpperCase() : x.v); return; }
     const a = alById[x.v]; if (!a) return;
     if (!a.env && a.keys.length && hit(a, t)) direct.push(a.n);
     (a.cr || []).forEach(c => { const m = c.k.filter((k, i) => t.includes(c.keys[i])); if (m.length) cross.push({a: a.n, n: c.n, m: [...new Set(m)]}); });
@@ -205,11 +217,13 @@ function analyse({title, subtitle = '', img = '', text, code = '', u = univers})
   let h = `<div class="rhead">${img ? `<img src="${esc(img)}" alt="">` : ''}<div><h2>${esc(title)}</h2>${subtitle ? `<p class="muted">${esc(subtitle)}</p>` : ''}</div></div>`;
   if (text.trim() && window.verdictHTML){
     const mh = mineHit(norm(text)), ad = allergyDirect(title + ' ' + text);
-    const vc = mh.length || ad.length ? 3 : c;
-    const sentence = ad.length ? L('Attention : contient une allergie notée','Warning: contains a listed allergy') : mh.length ? L('Contient un élément de votre liste','Contains something from your list') : [L('Rien à signaler','Nothing to flag'), L('Quelques repères à connaître','A few flags worth knowing'), L('Vigilance','Take care'), L('Nombreux repères : prudence','Many flags: be careful')][c];
+    const rh = window.restrHits ? window.restrHits(title + ' ' + text) : [];
+    const vc = mh.length || ad.length || rh.length ? 3 : c;
+    const sentence = ad.length ? L('Attention : contient une allergie notée','Warning: contains a listed allergy') : rh.length ? L('Contient ce que vous avez noté d’éviter','Contains something you noted to avoid') : mh.length ? L('Contient un élément de votre liste','Contains something from your list') : [L('Rien à signaler','Nothing to flag'), L('Quelques repères à connaître','A few flags worth knowing'), L('Vigilance','Take care'), L('Nombreux repères : prudence','Many flags: be careful')][c];
     const say = [title, sentence].concat(ad.length ? [L('Allergie : ','Allergy: ') + ad.join(', ')] : []).concat(mh.length ? [L('Votre liste : ','Your list: ') + mh.map(mineLabel).join(', ')] : []).concat(off.length ? [L('Repères : ','Flags: ') + off.map(e => e.n).join(', ')] : []).concat(hz.map(x => L(x.e, x.en))).join('. ');
     h += window.verdictHTML(vc, sentence, say);
     h += allergyBox(title + ' ' + text);
+    if (window.restrBox) h += window.restrBox(title + ' ' + text);
   }
   if (!text.trim()) h += `<div class="soft">${L("La composition de ce produit n'est pas dans la base. Photographiez la liste d'ingrédients au dos : l'analyse se fait sur le téléphone.","This product's ingredients are not in the database. Photograph the ingredient list on the back: the analysis runs on the phone.")}</div><button class="btn" data-photo="1">${L("Photographier les ingrédients","Photograph the ingredients")}</button>`;
   else {
