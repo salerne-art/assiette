@@ -615,10 +615,10 @@ $('#result-body').addEventListener('click', e => {
     toggleTrust(lastEv); const b = e.target.closest('#trust'); b.textContent = isTrusted(lastEv.code) ? (LANG === 'en' ? 'My trusted product ✓' : 'Mon produit de confiance ✓') : (LANG === 'en' ? 'Add to my trusted products' : 'Ajouter à mes produits de confiance'); return;
   }
   if (e.target.closest('#keep')){
-    basketAdd(lastEv); const b = e.target.closest('#keep'); b.textContent = LANG === 'en' ? 'In the basket' : 'Dans le panier'; b.disabled = true; return;
+    basketAdd(lastEv); track('panier-ajout'); const b = e.target.closest('#keep'); b.textContent = LANG === 'en' ? 'In the basket' : 'Dans le panier'; b.disabled = true; return;
   }
   if (e.target.closest('#ate')){
-    addToDay(dayItem(lastEv)); const b = e.target.closest('#ate'); b.textContent = LANG === 'en' ? 'Added to my day' : 'Ajouté à ma journée'; b.disabled = true; return;
+    addToDay(dayItem(lastEv)); track('journee-ajout'); const b = e.target.closest('#ate'); b.textContent = LANG === 'en' ? 'Added to my day' : 'Ajouté à ma journée'; b.disabled = true; return;
   }
   if (e.target.closest('#add-day')){
     const g = parseFloat(String($('#portion').value).replace(',', '.')); const n = lastEv.nutr;
@@ -748,12 +748,16 @@ function cacheProduct(code, p){
   store.set(PCACHE, all);
 }
 const cachedProduct = code => (store.get(PCACHE, {}))[code] || null;
+
+/* Compteur anonyme (GoatCounter) : seulement des totaux, jamais de produit, de profil ni de position */
+function track(name){ try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: name, title: name, event: true}); } catch(e){} }
+window.track = track;
 function scanCue(){
   try { if (navigator.vibrate) navigator.vibrate(90); } catch(e){}
   try { if (store.get('opt_voice', false) && window.speechSynthesis){ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(LANG === 'en' ? 'Barcode found, searching.' : 'Code-barres trouvé, recherche en cours.'); u.lang = LANG === 'en' ? 'en-GB' : 'fr-FR'; speechSynthesis.speak(u); } } catch(e){}
 }
 async function lookup(code){
-  scanCue();
+  scanCue(); track('scan-code-barres-' + (window.EXT ? EXT.u : 'a'));
   if (window.EXT && EXT.u !== 'a') return EXT.lookup(code);
   status(T('Recherche du produit…'));
   let p = null, offline = false;
@@ -887,7 +891,7 @@ function photoHelp(){
 }
 $('#ing-photo').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
-  e.target.value = '';
+  e.target.value = ''; track('photo-ingredients');
   status(LANG === 'en' ? 'Reading the photo…' : 'Lecture de la photo…');
   const code = await barcodeFromImage(f);
   if (code){ status(''); return lookup(code); }
@@ -901,6 +905,7 @@ $('#ing-photo').addEventListener('change', async e => {
 });
 function analyseIngredients(){
   const text = $('#ing-text').value; if (!text.trim()) return;
+  track('analyse-texte');
   if (window.EXT && EXT.u !== 'a') return EXT.analyseText(text);
   let t = norm(text), extra = [];
   for (const x of DKW){ if (x.re.test(t)){ extra.push(x.d.i); t = t.replace(x.re, ' '); } }
@@ -1099,7 +1104,7 @@ document.addEventListener('click', e => {
   if (b.dataset.frdel != null){ friends.splice(+b.dataset.frdel, 1); saveFriends(); renderShare(); return; }
   if (b.id === 'free-add'){ const v = $('#free-item').value.trim(); if (!v) return; const f = store.get('confiance_libre', []); f.push(v); store.set('confiance_libre', f); renderShare(); return; }
   if (b.id === 'share-go'){
-    const txt = shareText(shareData($('#share-avoid').checked));
+    track('liste-partagee'); const txt = shareText(shareData($('#share-avoid').checked));
     const show = () => { $('#share-out').innerHTML = '<textarea readonly style="margin-top:10px;min-height:180px"></textarea><p class="muted" style="font-size:14px">' + SL('Copiez ce texte et envoyez-le par message.','Copy this text and send it by message.') + '</p>'; const t = $('#share-out textarea'); t.value = txt; t.select(); };
     if (navigator.share) navigator.share({title: SL('Ma liste pour un repas','My list for a meal'), text: txt}).catch(show); else show();
     return;
@@ -1215,7 +1220,7 @@ function renderTrip(){
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('#where, #trip-go, #near-me'); if (!b) return;
-  if (b.id === 'where') return showShops(b.dataset.stores || '');
+  if (b.id === 'where'){ track('ou-le-trouver'); return showShops(b.dataset.stores || ''); }
   if (b.id === 'near-me') return showShops('');
   const q = $('#trip-q').value.trim(), msg = $('#trip-msg'); if (!q) return;
   msg.textContent = ML('Recherche de la destination…','Finding the destination…'); b.disabled = true;
@@ -1225,7 +1230,7 @@ document.addEventListener('click', async e => {
     const lat = +g[0].lat, lon = +g[0].lon;
     msg.textContent = ML('Téléchargement des magasins de la zone…','Downloading the area’s shops…');
     const shops = await fetchShops(lat, lon, 4000);
-    store.set('voyage', {name: g[0].display_name.split(',').slice(0, 2).join(','), lat, lon, shops, at: Date.now()});
+    track('voyage-prepare'); store.set('voyage', {name: g[0].display_name.split(',').slice(0, 2).join(','), lat, lon, shops, at: Date.now()});
     renderTrip(); $('#trip-msg').textContent = ML('Prêt : vous pourrez trouver ces magasins même sans connexion.','Ready: you can find these shops even offline.');
   } catch(err){ msg.textContent = ML('Pas de connexion pour l’instant : préparez le voyage avec le Wi-Fi.','No connection right now: prepare the trip on Wi-Fi.'); b.disabled = false; }
 });
@@ -1284,7 +1289,7 @@ function goTo(tab, sel){
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-hub]'); if (!b) return;
-  const k = b.dataset.hub, m = me();
+  const k = b.dataset.hub, m = me(); track('menu-' + k);
   if (k === 'voix'){ store.set('opt_voice', !store.get('opt_voice', false)); renderHub(); const on = store.get('opt_voice', false); try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(on ? HL('Lecture vocale activée.','Read aloud on.') : HL('Lecture vocale désactivée.','Read aloud off.')); u.lang = LANG === 'en' ? 'en-GB' : 'fr-FR'; speechSynthesis.speak(u); } catch(err){} return; }
   if (k === 'profil') return openProfile();
   if (k === 'cycle'){ if (!m.profiles.includes('cycle')){ m.profiles.push('cycle'); savePeople(); renderPeople(); renderProfileBar(); } return cycleEditor(m.id); }
