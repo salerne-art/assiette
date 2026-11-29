@@ -310,11 +310,11 @@ function restrCheck(p, k, text){
 const RWHO = {enceinte: RQ('Grossesse','Pregnancy'), premeno: RQ('Préménopause','Perimenopause')};
 function restrBox(text){
   const rows = [];
-  people.forEach(p => hasRestr(p).forEach(k => { const h = restrCheck(p, k, text); if (h.length) rows.push({p, k, h}); }));
+  (people || []).forEach(p => hasRestr(p).forEach(k => { const h = restrCheck(p, k, text); if (h.length) rows.push({p, k, h}); }));
   return rows.map(({p, k, h}) => `<div class="${k === 'enceinte' ? 'algbox' : 'algcross'}"><b>${esc(RWHO[k])}${people.length > 1 ? ' · ' + esc(p.name) : ''}</b>${RQ('Contient ce que vous avez noté : ','Contains what you noted: ')}${esc(h.join(' ; '))}<small>${RQ('D’après vos propres consignes. En cas de doute, demandez à votre médecin ou à votre sage-femme.','Based on your own instructions. If in doubt, ask your doctor or midwife.')}</small></div>`).join('');
 }
 window.restrBox = restrBox;
-window.restrHits = text => people.flatMap(p => hasRestr(p).filter(k => k === 'enceinte').flatMap(k => restrCheck(p, k, text)));
+window.restrHits = text => (people || []).flatMap(p => hasRestr(p).filter(k => k === 'enceinte').flatMap(k => restrCheck(p, k, text)));
 function restrEditor(id, k){
   const p = people.find(x => x.id === id); if (!p || !RESTR[k]) return;
   p.restr = p.restr || {}; const list = p.restr[k] = p.restr[k] || [];
@@ -1218,7 +1218,7 @@ async function ocr(file, out, msg){
     const txt = r.data.text.trim(), conf = r.data.confidence || 0;
     const words = txt.split(/[\s,;.:()]+/).filter(Boolean);
     const good = words.filter(w => /^[a-zà-ÿœæ'’-]{3,}$/i.test(w)).length / Math.max(words.length, 1);
-    out.value = txt;
+    out.value = window.cleanOcr ? (window.cleanOcr(txt) || txt) : txt;
     msg.dataset.bad = '';
     if (conf < 60 || good < 0.5 || words.length < 2){
       msg.dataset.bad = '1';

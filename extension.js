@@ -108,7 +108,7 @@ const inMine = id => mine.some(m => m.t === 'id' && m.v === id);
 function parse(txt){
   const raw = String(txt).replace(/(\d),(\d)/g, '$1‚$2');
   return raw.split(/[,;•·\n]+|\.\s+/).map(p => p.replace(/‚/g, ',').replace(/^\s*(ingr[ée]dients?|composition|contient|contains)\s*:?\s*/i, '').replace(/\.\s*$/, '').trim())
-    .filter(p => p && p.length < 120 && !/\b(euh|h)\d{3}\b/i.test(p) && !/peut (provoquer|produire|lib[ée]rer)|may (cause|produce)/i.test(p));
+    .filter(p => p && p.length < 120 && (p.match(/[a-zà-ÿœæ]/gi) || []).length >= Math.max(2, p.length * 0.55) && !/\b(euh|h)\d{3}\b/i.test(p) && !/peut (provoquer|produire|lib[ée]rer)|may (cause|produce)/i.test(p));
 }
 
 /* ---------- Mes allergies : catalogue (allergies connues, confirmées médicalement) ----------
@@ -191,13 +191,32 @@ function gauge(label, c, word, hint){
   return `<div class="gauge ${c == null ? 'unknown' : COLORS[c]}"><div class="gtop"><span class="glab">${esc(label)}</span><span class="gword">${esc(word)}</span></div>
     <div class="gbar" ${c == null ? '' : `style="--pos:${c}"`}><i></i><i></i><i></i><i></i>${c == null ? '' : '<b></b>'}</div>${hint ? `<p class="ghint">${esc(hint)}</p>` : ''}</div>`;
 }
-function sensGauge(t){
-  if (!mine.length) return gauge(L('Ma sensibilité','My sensitivity'), null, L('Liste vide','List empty'), L('Ajoutez ce à quoi vous réagissez dans « Ma liste » (univers Corps ou Maison) : la jauge s\'active partout.','Add what you react to in “My list” (Body or Home): this gauge then works everywhere.'));
+function sensGauge(t, raw){
+  const al = raw ? allergyDirect(raw) : [];
+  const hasAl = allergyPeople().length > 0;
+  if (!mine.length && !hasAl) return gauge(L('Ma sensibilité','My sensitivity'), null, L('Pas encore remplie','Not filled in yet'), L("Votre profil (ce que vous mangez) sert surtout à l'Assiette. Pour les crèmes, les produits ménagers et les vêtements, notez ce à quoi votre peau ou votre respiration réagit : parfum, un conservateur, la lavande… La jauge s'activera alors partout.","Your profile (what you eat) mostly serves the Plate. For creams, household products and clothes, note what your skin or breathing reacts to: fragrance, a preservative, lavender… This gauge then works everywhere.")) + `<button class="btn alt" data-goliste="1">${L('Remplir ma liste de sensibilités','Fill in my sensitivities')}</button>`;
   const mh = mineHit(t);
-  return mh.length
-    ? gauge(L('Ma sensibilité','My sensitivity'), 3, L('Contient : ','Contains: ') + mh.map(mineLabel).join(', '), L('Rien à voir avec la qualité du produit : c\'est votre réaction à vous.','Nothing to do with product quality: it is about your own reactions.'))
-    : gauge(L('Ma sensibilité','My sensitivity'), 0, L('Rien de votre liste trouvé','Nothing from your list found'), L('Dans la composition disponible. Non trouvé ne veut pas dire « sans risque ».','In the available ingredients. Not found does not mean “risk-free”.'));
+  const hits = mh.map(mineLabel).concat(al);
+  return hits.length
+    ? gauge(L('Ma sensibilité','My sensitivity'), 3, L('Contient : ','Contains: ') + [...new Set(hits)].join(', '), L('Rien à voir avec la qualité du produit : c\'est votre réaction à vous.','Nothing to do with product quality: it is about your own reactions.'))
+    : gauge(L('Ma sensibilité','My sensitivity'), 0, L('Rien de vos listes trouvé','Nothing from your lists found'), L('Dans la composition disponible (« Ma liste » et « Mes allergies »). Non trouvé ne veut pas dire « sans risque ».','In the available ingredients (“My list” and “My allergies”). Not found does not mean “risk-free”.'));
 }
+
+/* Nettoyage du texte lu sur une photo : on garde la liste d'ingrédients, on enlève le reste de l'étiquette */
+function cleanOcr(t){
+  let s = String(t || '').replace(/\r/g, '');
+  const flat = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const start = flat.search(/(ingredients?|ingredienten|composition|inci)\s*[:=)\]]?/);
+  if (start >= 0){
+    const after = flat.slice(start);
+    const m = after.slice(8).search(/(mode d.emploi|precaution|attention|danger|a conserver|conserver|tenir hors|en cas de|dose recommand|fabrique|distribue|conseils? d|ne pas |eviter le contact|usage externe|made in|lot\s*[:n]|pao|\bdluo\b|a consommer)/);
+    s = s.slice(start, m >= 0 ? start + 8 + m : undefined).replace(/^[^:=)\]]*[:=)\]]\s*/, '');
+  }
+  return s.split(/\n+/).map(l => l.replace(/[|\[\]{}#*=\\~_»«"“”^]/g, ' ').replace(/\s+/g, ' ').trim())
+    .filter(l => { const letters = (l.match(/[a-zà-ÿœæ]/gi) || []).length; return l.length >= 3 && letters / l.length >= 0.6; })
+    .join(' ').replace(/\s+/g, ' ').trim();
+}
+window.cleanOcr = cleanOcr;
 
 /* ---------- Analyse d'une composition (Corps, Maison) ---------- */
 let last = null;
@@ -230,7 +249,7 @@ function analyse({title, subtitle = '', img = '', text, code = '', u = univers, 
   if (!text.trim()) h += `<div class="soft">${L("La composition de ce produit n'est pas dans la base. Photographiez la liste d'ingrédients au dos : l'analyse se fait sur le téléphone.","This product's ingredients are not in the database. Photograph the ingredient list on the back: the analysis runs on the phone.")}</div><button class="btn" data-photo="1">${L("Photographier les ingrédients","Photograph the ingredients")}</button>`;
   else {
     h += gauge(L('Repères officiels','Official flags'), c, words[c] + (n ? ' · ' + n : ''), L('Les mêmes pour tout le monde : allergènes déclarés, substances sensibilisantes, mentions de danger.','The same for everyone: declared allergens, sensitising substances, hazard statements.'));
-    h += sensGauge(norm(text));
+    h += sensGauge(norm(text), title + ' ' + text);
     if (hz.length) h += `<h3>${L("Mentions de danger sur l'étiquette","Hazard statements on the label")}</h3>` + hz.map(x => `<div class="soft"><b>${x.t}</b> · ${esc(L(x.e, x.en))}</div>`).join('');
     h += `<h3>${L('Composition','Ingredients')}</h3><p class="muted" style="font-size:14px">${L('Touchez un ingrédient en couleur pour ouvrir sa fiche. En gris : pas encore dans le Lexique.','Tap a coloured ingredient to open its card. Grey: not in the Glossary yet.')}</p><div class="ichips">` +
       pieces.map(x => x.es.length ? `<button class="ichip${x.me ? ' me' : x.es[0].off ? ' of' : ''}" data-lx="${x.es[0].id}">${esc(x.p)}</button>` : `<span class="ichip">${esc(x.p)}</span>`).join('') + `</div>`;
@@ -327,7 +346,7 @@ function foodBlock(ev){
   const pieces = parse(ev.text || '').map(p => ({p, es: entriesIn(norm(p))}));
   last = {name: ev.title, u: 'a', keys: keysOf(pieces), labels: Object.fromEntries(pieces.filter(x => !x.es.length).map(x => ['t:' + norm(x.p).trim(), x.p]))};
   const allerg = entriesIn(norm(ev.text || '')).filter(e => e.u.includes('a') && e.s === INCO);
-  let h = sensGauge(norm(text));
+  let h = sensGauge(norm(text), text);
   if (allerg.length) h += `<p class="muted" style="font-size:14px">${L('Allergènes à déclaration obligatoire repérés : ','Mandatory allergens spotted: ')}${allerg.map(e => `<button class="ichip" data-lx="${e.id}">${esc(e.n)}</button>`).join(' ')}</p>`;
   if (ev.text) h += `<button class="btn alt react" data-react="1">${L("J'ai réagi à ce produit","I reacted to this product")}</button>`;
   return h;
@@ -465,6 +484,7 @@ document.addEventListener('click', e => {
   if (b.closest('.uni') && b.dataset.u) return setU(b.dataset.u);
   if (b.dataset.lx) return fiche(b.dataset.lx);
   if (b.dataset.mould){ if (window.track) window.track('moisissures-fiche'); return mouldGuide(); }
+  if (b.dataset.goliste){ $('#result').hidden = true; document.body.classList.remove('sheet-open'); const tb = document.querySelector('[data-tab="liste"]'); if (tb) tb.click(); else if (typeof goTo === 'function'){ goTo('liste'); renderListe(); } return; }
   if (b.dataset.photo){ window.takePhoto ? window.takePhoto('ing') : $('#ing-photo').click(); return; }
   if (b.dataset.react && last){ reacts.push({...last, date: Date.now()}); saveReacts(); b.textContent = L("Ajouté à « J'ai réagi »",'Added to “I reacted”'); b.disabled = true; return; }
   if (b.dataset.tog){ const id = b.dataset.tog; if (inMine(id)) mine = mine.filter(m => !(m.t === 'id' && m.v === id)); else mine.push({t: 'id', v: id}); saveMine(); fiche(id); if (!$('#v-liste').hidden) renderListe(); return; }
