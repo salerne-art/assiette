@@ -155,7 +155,7 @@ const AL = [
   {id:'chat', g:'env', env:1, n:L('Poils de chat','Cat dander'), note:L("Les poils d'animaux ne sont pas des ingrédients. Une réaction croisée rare avec la viande de porc est décrite.","Animal dander is not an ingredient. A rare cross-reaction with pork is described."), cr:[{n:L('porc (rare)','pork (rare)'), k:['porc','jambon','lardons','pork','ham','bacon']}]},
   {id:'chien', g:'env', env:1, n:L('Poils de chien','Dog dander'), note:L("Les poils d'animaux ne sont pas des ingrédients.","Animal dander is not an ingredient.")},
   {id:'venin', g:'env', n:L("Venin d'abeille, de guêpe","Bee or wasp venom"), k:['venin d abeille','bee venom','apitoxine','apitoxin'], note:L("Certains masques et sérums contiennent du venin d'abeille : il est repéré ici.","Some masks and serums contain bee venom: it is spotted here.")},
-  {id:'moisissures', g:'env', env:1, n:L('Moisissures','Moulds'), note:L("Les moisissures ne sont pas des ingrédients.","Moulds are not ingredients.")}
+  {id:'moisissures', g:'env', env:1, n:L('Moisissures','Moulds'), note:L("Les moisissures ne sont pas des ingrédients. Dans l'univers Maison, « Une tache sur un mur ? » aide à les repérer chez soi.","Moulds are not ingredients. In the Home universe, “A stain on a wall?” helps you spot them at home.")}
 ];
 AL.forEach(a => { const r = a.ref && byId[a.ref]; if (r){ a.n = a.n || r.n; a.keys = r.keys; a.ex = r.ex; } else { a.keys = (a.k || []).map(norm); a.ex = []; } (a.cr || []).forEach(c => { c.keys = c.k.map(norm); }); });
 const alById = Object.fromEntries(AL.map(a => [a.id, a]));
@@ -378,6 +378,30 @@ function renderLexique(){
   $('#xl').innerHTML = list.length ? list.map(e => `<li><button data-lx="${e.id}">${[...e.u].map(u => `<i class="udot u-${u}"></i>`).join('')}<span><b>${esc(e.n)}</b><small>${esc([...e.fr, ...e.en].slice(0, 4).join(', '))}</small></span></button></li>`).join('') : `<li class="soft">${L('Rien trouvé. Ce nom manque peut-être : signalez-le via « Donner mon avis ».','Nothing found. This name may be missing: report it with “Give feedback”.')}</li>`;
 }
 
+
+/* ---------- Moisissures à la maison (gratuit) ---------- */
+function mouldGuide(){
+  const li = a => '<ul class="xlist">' + a.map(x => `<li><span>${x}</span></li>`).join('') + '</ul>';
+  const allergic = (window.APP && APP.people ? APP.people() : []).some(p => (p.allergies || []).some(x => x.t === 'id' && x.v === 'moisissures'));
+  openSheet(`<h2>${L('Une tache sur un mur ?','A stain on a wall?')}</h2>
+  <p class="lead">${L("Cette fiche aide à repérer des moisissures probables. Elle ne remplace ni un professionnel du bâtiment, ni votre médecin.","This sheet helps you spot likely mould. It does not replace a building professional or your doctor.")}</p>
+  ${allergic ? `<div class="algbox"><b>${L('Vous avez noté une allergie aux moisissures.','You noted a mould allergy.')}</b> ${L("Évitez de nettoyer vous-même : confiez-le à quelqu'un d'autre et quittez la pièce pendant le nettoyage.",'Avoid cleaning it yourself: let someone else do it and leave the room meanwhile.')}</div>` : ''}
+  <h3>${L('Ça ressemble à des moisissures si…','It looks like mould if…')}</h3>
+  ${li([L('des points ou des auréoles noirs, verts, gris ou bleutés, parfois duveteux ;','black, green, grey or bluish dots or patches, sometimes fuzzy;'), L("c'est dans un angle, autour d'une fenêtre, derrière un meuble collé au mur, sur les joints de la salle de bain ;",'it is in a corner, around a window, behind furniture against the wall, on bathroom grout;'), L('il y a une odeur de moisi, de la buée sur les vitres, une peinture qui cloque.','there is a musty smell, condensation on windows, blistering paint.')])}
+  <h3>${L('Ce qui y ressemble, sans en être','Look-alikes')}</h3>
+  ${li([L('<b>Salpêtre</b> : dépôt blanc, poudreux ou en cristaux, qui s’effrite, en bas des murs.','<b>Saltpetre</b>: white, powdery or crystalline deposit that crumbles, low on walls.'), L("<b>Trace d'eau</b> : auréole jaune ou brune, sans relief.",'<b>Water mark</b>: flat yellow or brown ring.'), L('<b>Suie, saleté</b> : grise, partie au premier coup d’éponge, souvent au-dessus d’un radiateur ou d’une bougie.','<b>Soot, dirt</b>: grey, gone at the first wipe, often above a radiator or candle.')])}
+  <h3>${L('Les grandes familles, à titre indicatif','The main families, for information')}</h3>
+  ${li([L('<b>Cladosporium</b> : noir ou vert foncé, fenêtres, joints. Très fréquent.','<b>Cladosporium</b>: black or dark green, windows, grout. Very common.'), L('<b>Penicillium</b> : vert-bleu, duveteux, murs humides.','<b>Penicillium</b>: blue-green, fuzzy, damp walls.'), L('<b>Aspergillus</b> : vert, jaune ou noir, poussière, isolants, ventilation.','<b>Aspergillus</b>: green, yellow or black, dust, insulation, ventilation.'), L('<b>Alternaria</b> : noir-vert, salle de bain, fenêtres. Allergène fréquent.','<b>Alternaria</b>: black-green, bathroom, windows. A common allergen.'), L('<b>Stachybotrys</b> : noir et visqueux, sur un support mouillé depuis longtemps (placo, papier peint après un dégât des eaux).','<b>Stachybotrys</b>: black and slimy, on material wet for a long time (plasterboard, wallpaper after a leak).')])}
+  <p class="muted" style="font-size:14px">${L("Sur une photo, la couleur ne suffit pas à dire de quelle famille il s'agit : seul un prélèvement analysé en laboratoire le dit. Quelle que soit la famille, la conduite à tenir est la même.","From a photo, colour is not enough to tell the family: only a lab-analysed sample can. Whatever the family, what to do is the same.")}</p>
+  <div class="algcross"><b>${L('À part : la mérule','Separately: dry rot (merulius)')}</b>${L("Elle s'attaque au bois (planchers, plinthes, charpente) : filaments blancs cotonneux, plaques brun-orangé, poussière rousse, bois qui se fend en petits cubes, odeur de champignon. C'est un risque pour le bâtiment : faites établir un diagnostic par un professionnel. Si elle est confirmée, l'occupant (ou à défaut le propriétaire) doit le déclarer en mairie.","It attacks wood (floors, skirting boards, beams): white cottony strands, orange-brown plates, rusty dust, wood splitting into small cubes, mushroom smell. It is a risk for the building: have a professional diagnose it. If confirmed, the occupant (or else the owner) must declare it to the town hall.")}</div>
+  <h3>${L('Que faire','What to do')}</h3>
+  ${li([L("<b>D'abord l'humidité</b> : aérer chaque jour, ne pas boucher les aérations, chercher une fuite ou une infiltration. Sans ça, elles reviennent.",'<b>Damp first</b>: air every day, do not block vents, look for a leak. Otherwise it comes back.'), L('<b>Petite surface</b> (un rebord de fenêtre, quelques joints) : gants, de préférence masque FFP2 et lunettes, fenêtre ouverte, une seule personne dans la pièce. Nettoyer avec un produit ménager et une lingette, sans gratter à sec.','<b>Small area</b> (a window sill, some grout): gloves, ideally an FFP2 mask and goggles, window open, one person in the room. Clean with household cleaner and a cloth, never scrape dry.'), L("<b>Grande surface</b>, retour après nettoyage, dégât d'eaux usées, ou support poreux (placo, papier peint, isolant) : faire appel à un professionnel.",'<b>Large area</b>, return after cleaning, sewage leak, or porous material (plasterboard, wallpaper, insulation): call a professional.'), L("<b>Locataire</b> : prévenez votre propriétaire par écrit. Numéro Info logement indigne : 0 806 706 806 (prix d'un appel local).",'<b>Tenant</b>: notify your landlord in writing. France “Info logement indigne” line: 0 806 706 806 (local call rate).')])}
+  <h3>${L('Pour votre santé','For your health')}</h3>
+  <p>${L("Si vous pensez que votre logement joue sur votre respiration ou vos allergies, parlez-en à votre médecin. Il peut prescrire la visite d'un <b>conseiller médical en environnement intérieur (CMEI)</b> : un professionnel qui vient chez vous, gratuitement, repérer les sources d'allergènes et de polluants.","If you think your home affects your breathing or allergies, talk to your doctor. In France they can prescribe a visit from a <b>CMEI (indoor environment medical adviser)</b>: a professional who comes to your home, free of charge, to find sources of allergens and pollutants.")}</p>
+  <p class="soft">${L("Bientôt avec le forfait IA : prendre en photo une tache pour savoir si elle ressemble à des moisissures.","Coming with the AI plan: photograph a stain to see whether it looks like mould.")}</p>
+  <p class="muted" style="font-size:13px">${L("Sources : ministère de la Santé et ARS (moisissures dans le logement, CMEI) ; Code de la construction et de l'habitation (mérule).","Sources: French Ministry of Health and regional health agencies (mould at home, CMEI); French Building and Housing Code (dry rot).")}</p>`);
+}
+
 /* ---------- Univers ---------- */
 const UB = {a: '#a8bf9f', c: '#93cdf2', m: '#ebc57f', v: '#d95f86', n: '#e9ad8f'};
 let baseHint = null, basePh = null;
@@ -402,6 +426,7 @@ function setU(u){
   hint.textContent = u === 'a' ? baseHint : u === 'c' ? L("Posez le code-barres du soin dans l'assiette","Place the skincare barcode on the plate") : L("Posez le code-barres du produit dans l'assiette","Place the product barcode on the plate");
   ph.placeholder = u === 'a' ? basePh : u === 'c' ? 'Ex. : Aqua, Glycerin, Parfum, Linalool, Limonene…' : L('Ex. : eau, savon, parfum, benzisothiazolinone…','E.g. water, soap, perfume, benzisothiazolinone…');
   $('#univers-sub').textContent = u === 'a' ? '' : u === 'c' ? L('Gel douche, crèmes, maquillage, solaires : la liste INCI est obligatoire, tout se lit.','Shower gel, creams, make-up, sunscreen: the INCI list is mandatory, so everything can be read.') : L('Ménage, peinture, bricolage, auto, bougies : on lit les ingrédients et les mentions de danger.','Cleaning, paint, DIY, car care, candles: we read the ingredients and hazard statements.');
+  if (u === 'm') $('#univers-sub').insertAdjacentHTML('beforeend', `<button class="link" data-mould="1" style="display:block;margin-top:6px">${L('Une tache sur un mur ? Repérer les moisissures','A stain on a wall? Spot mould')}</button>`);
   const cur = document.querySelector('nav button[aria-current=page]');
   if (cur && getComputedStyle(cur).display === 'none') document.querySelector('nav button[data-tab=scan]').click();
   if (u === 'a'){ const hb = $('#history'); hb.innerHTML = ''; if (window.APP && APP.renderHistory) APP.renderHistory(); } else renderHistory();
@@ -412,6 +437,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button,[data-photo]'); if (!b) return;
   if (b.closest('.uni') && b.dataset.u) return setU(b.dataset.u);
   if (b.dataset.lx) return fiche(b.dataset.lx);
+  if (b.dataset.mould){ if (window.track) window.track('moisissures-fiche'); return mouldGuide(); }
   if (b.dataset.photo){ $('#result').hidden = true; document.body.classList.remove('sheet-open'); $('#ing-photo').click(); return; }
   if (b.dataset.react && last){ reacts.push({...last, date: Date.now()}); saveReacts(); b.textContent = L("Ajouté à « J'ai réagi »",'Added to “I reacted”'); b.disabled = true; return; }
   if (b.dataset.tog){ const id = b.dataset.tog; if (inMine(id)) mine = mine.filter(m => !(m.t === 'id' && m.v === id)); else mine.push({t: 'id', v: id}); saveMine(); fiche(id); if (!$('#v-liste').hidden) renderListe(); return; }
@@ -434,7 +460,7 @@ if (info) info.insertAdjacentHTML('beforebegin', `<h3>${L('Notre charte','Our ch
 
 
 /* ---------- Mentions légales, confidentialité, responsabilité ---------- */
-const EDITEUR = {nom: 'Johanne Salerne', structure: 'coopérative d’activité et d’emploi Audacio', adresse: '', siret: '', email: 'justeuneassiette@gmail.com'};
+const EDITEUR = {nom: 'Johanne Salerne', structure: 'coopérative d’activité et d’emploi Odacio', adresse: '', siret: '', email: 'justeuneassiette@gmail.com'};
 if (info) info.insertAdjacentHTML('afterend', `<h3 id="mentions">${L('Mentions légales et confidentialité','Legal notice and privacy')}</h3>
 <div class="soft" style="font-size:15px">
 <p><b>${L('Éditrice et directrice de la publication','Publisher')}</b> : ${esc(EDITEUR.nom)}, ${L('entrepreneure au sein de la ','entrepreneur within the ')}${esc(EDITEUR.structure)}${EDITEUR.adresse ? ', ' + esc(EDITEUR.adresse) : ''}${EDITEUR.siret ? ', SIRET ' + esc(EDITEUR.siret) : ''}. ${L('Contact','Contact')} : ${esc(EDITEUR.email)}.</p>
@@ -465,6 +491,6 @@ function dayIngredient(){
   const d = new Date(), seed = d.getFullYear() * 1000 + Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
   return D[seed % D.length];
 }
-window.EXT = {get u(){ return univers; }, AL, AG, alById, alLabel, allergyCheck, allergyBox, allergyDirect, lookup, analyseText, foodBlock, mineLabels: () => mine.map(mineLabel), renderListe, renderReagi, renderLexique, fiche, dayIngredient};
+window.EXT = {get u(){ return univers; }, mouldGuide, AL, AG, alById, alLabel, allergyCheck, allergyBox, allergyDirect, lookup, analyseText, foodBlock, mineLabels: () => mine.map(mineLabel), renderListe, renderReagi, renderLexique, fiche, dayIngredient};
 setU(univers);
 })();
