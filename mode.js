@@ -271,7 +271,7 @@ function analyseText(u, text){
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-fib], [data-mphoto]'); if (!b) return;
   if (b.dataset.fib) return fibreCard(b.dataset.fib);
-  $('#result').hidden = true; document.body.classList.remove('sheet-open'); $('#ing-photo').click();
+  window.takePhoto ? window.takePhoto('ing') : $('#ing-photo').click();
 });
 
 function modeTools(){

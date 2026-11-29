@@ -204,7 +204,7 @@ let last = null;
 function openSheet(h){ $('#result-body').innerHTML = h; $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0; try { const v = $('#bigverdict'); if (v){ v.focus(); if (window.autoSpeak) window.autoSpeak(); } } catch(e){} }
 function keysOf(pieces){ return [...new Set(pieces.flatMap(x => x.es.length ? x.es.map(e => 'e:' + e.id) : ['t:' + norm(x.p).trim()]))]; }
 
-function analyse({title, subtitle = '', img = '', text, code = '', u = univers}){
+function analyse({title, subtitle = '', img = '', text, code = '', u = univers, note = ''}){
   const t = norm(title + ' ' + text);
   const found = entriesIn(norm(text));
   const off = found.filter(e => e.off);
@@ -215,6 +215,7 @@ function analyse({title, subtitle = '', img = '', text, code = '', u = univers})
   const c = n === 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : 3;
   const words = [L('Aucun repère officiel trouvé','No official flag found'), L('À connaître','Worth knowing'), L('Vigilance','Take care'), L('Nombreux repères','Many flags')];
   let h = `<div class="rhead">${img ? `<img src="${esc(img)}" alt="">` : ''}<div><h2>${esc(title)}</h2>${subtitle ? `<p class="muted">${esc(subtitle)}</p>` : ''}</div></div>`;
+  if (note) h += `<div class="soft">${esc(note)}</div>`;
   if (text.trim() && window.verdictHTML){
     const mh = mineHit(norm(text)), ad = allergyDirect(title + ' ' + text);
     const rh = window.restrHits ? window.restrHits(title + ' ' + text) : [];
@@ -243,7 +244,7 @@ function analyse({title, subtitle = '', img = '', text, code = '', u = univers})
 function feedback(title, code){
   const mail = window.CONTACT_EMAIL; if (!mail) return '';
   const body = `${L('Produit : ','Product: ')}${title}${code ? ' (code ' + code + ')' : ''}\n${L('Univers : ','Area: ')}${U[univers]}\n\n${L('Mon avis :','My feedback:')}\n`;
-  return `<a class="btn alt" href="mailto:${encodeURIComponent(mail)}?subject=${encodeURIComponent(L('Mon avis sur Juste une Assiette','My feedback on Juste une Assiette'))}&body=${encodeURIComponent(body)}">${L('Donner mon avis sur ce résultat','Give feedback on this result')}</a>`;
+  return `<a class="btn alt" target="_blank" rel="noopener" href="mailto:${encodeURIComponent(mail)}?subject=${encodeURIComponent(L('Mon avis sur Juste une Assiette','My feedback on Juste une Assiette'))}&body=${encodeURIComponent(body)}">✉️ ${L('Écrire à Jo : un avis, un problème','Write to Jo: feedback or a problem')}</a>`;
 }
 
 /* ---------- Recherche par code-barres : bases ouvertes et gratuites ---------- */
@@ -278,7 +279,33 @@ async function lookup(code){
   const text = (LANG === 'en' ? p.ingredients_text_en || p.ingredients_text || p.ingredients_text_fr : p.ingredients_text_fr || p.ingredients_text || p.ingredients_text_en) || '';
   const title = (LANG === 'en' ? p.product_name_en || p.product_name : p.product_name_fr || p.product_name) || L('Produit sans nom','Unnamed product');
   remember(title, code);
+  if (!text.trim()){
+    st.textContent = L('Composition absente : recherche du même produit dans un autre format…','Ingredients missing: looking for the same product in another size…');
+    const alt = await siblingIngredients(title, p.brands || '', univers === 'c' ? 'beauty' : 'products');
+    st.textContent = '';
+    if (alt) return analyse({title, subtitle: p.brands || '', img: p.image_front_small_url || '', text: alt.text, code,
+      note: L('La composition de ce format n’est pas encore dans la base. Celle affichée vient du même produit dans un autre format (« ', 'This size’s ingredients are not in the database yet. The ones shown come from the same product in another size (“') + alt.name + L(' »). Les formules changent parfois : en cas d’allergie, vérifiez l’emballage.', '”). Formulas sometimes change: if you have an allergy, check the pack.')});
+  }
   analyse({title, subtitle: p.brands || '', img: p.image_front_small_url || '', text, code});
+}
+/* Même produit, autre contenance : on cherche une fiche voisine qui a la composition */
+async function siblingIngredients(title, brands, base){
+  const strip = t => norm(t).replace(/\b\d+([.,]\d+)?\s*(ml|g|l|cl|kg|oz|x)\b/g, ' ').replace(/[^a-z0-9+ ]/g, ' ').split(/\s+/).filter(w => w.length > 1);
+  const want = strip(title); if (want.length < 2) return null;
+  const host = base === 'beauty' ? 'https://world.openbeautyfacts.org' : 'https://world.openproductsfacts.org';
+  const q = want.join(' ');
+  try {
+    const r = await fetch(host + '/cgi/search.pl?search_simple=1&json=1&page_size=24&search_terms=' + encodeURIComponent(q) + '&fields=code,product_name,product_name_fr,quantity,ingredients_text,ingredients_text_fr');
+    const j = await r.json();
+    let best = null, bestScore = 0;
+    for (const x of (j.products || [])){
+      const t = (x.ingredients_text_fr || x.ingredients_text || '').trim(); if (t.length < 20) continue;
+      const have = new Set(strip((x.product_name_fr || x.product_name || '') + ' ' + brands));
+      const score = want.filter(w => have.has(w)).length / want.length;
+      if (score > bestScore){ bestScore = score; best = {text: t, name: (x.product_name_fr || x.product_name || '') + (x.quantity ? ' ' + x.quantity : '')}; }
+    }
+    return bestScore >= 0.75 ? best : null;
+  } catch(e){ return null; }
 }
 function remember(title, code){
   const k = 'historique_' + univers;
@@ -438,7 +465,7 @@ document.addEventListener('click', e => {
   if (b.closest('.uni') && b.dataset.u) return setU(b.dataset.u);
   if (b.dataset.lx) return fiche(b.dataset.lx);
   if (b.dataset.mould){ if (window.track) window.track('moisissures-fiche'); return mouldGuide(); }
-  if (b.dataset.photo){ $('#result').hidden = true; document.body.classList.remove('sheet-open'); $('#ing-photo').click(); return; }
+  if (b.dataset.photo){ window.takePhoto ? window.takePhoto('ing') : $('#ing-photo').click(); return; }
   if (b.dataset.react && last){ reacts.push({...last, date: Date.now()}); saveReacts(); b.textContent = L("Ajouté à « J'ai réagi »",'Added to “I reacted”'); b.disabled = true; return; }
   if (b.dataset.tog){ const id = b.dataset.tog; if (inMine(id)) mine = mine.filter(m => !(m.t === 'id' && m.v === id)); else mine.push({t: 'id', v: id}); saveMine(); fiche(id); if (!$('#v-liste').hidden) renderListe(); return; }
   if (b.dataset.add){ mine.push({t: 'id', v: b.dataset.add}); saveMine(); $('#lq').value = ''; renderSugg(); renderListe(); return; }

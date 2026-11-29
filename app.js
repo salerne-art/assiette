@@ -944,7 +944,7 @@ function feedbackLink(ev){
   if (!window.CONTACT_EMAIL) return '';
   const m = me();
   const body = `${T('Produit : ')}${ev ? ev.title : '-'}${ev && ev.code ? ' (code ' + ev.code + ')' : ''}\n${T('Mon profil : ')}${m.profiles.map(p => PROFILES[p].n).join(', ') || T('sans contrainte')}\nLangue / language : ${LANG}\n\n${T('Mon avis :')}\n`;
-  return `<a class="btn alt" href="mailto:${encodeURIComponent(CONTACT_EMAIL)}?subject=${encodeURIComponent(T('Mon avis sur Juste une Assiette'))}&body=${encodeURIComponent(body)}">${T('Donner mon avis')}${ev ? T(' sur ce résultat') : ''}</a>`;
+  return `<a class="btn alt" target="_blank" rel="noopener" href="mailto:${encodeURIComponent(CONTACT_EMAIL)}?subject=${encodeURIComponent(T('Mon avis sur Juste une Assiette'))}&body=${encodeURIComponent(body)}">✉️ ${T('Écrire à Jo : un avis, un problème')}</a>`;
 }
 $('#result-body').addEventListener('click', e => {
   const t = e.target.closest('[data-tol]');
@@ -1154,7 +1154,7 @@ function notFound(code){
   $('#nf-go').addEventListener('click', go);
   $('#nf-q').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   $('#nf-res').addEventListener('click', e => { const b = e.target.closest('[data-nfc]'); if (b){ $('#result').hidden = true; document.body.classList.remove('sheet-open'); lookup(b.dataset.nfc); } });
-  $('#nf-photo').addEventListener('click', () => { $('#result').hidden = true; document.body.classList.remove('sheet-open'); $('#ing-photo').click(); });
+  $('#nf-photo').addEventListener('click', () => takePhoto('ing'));
 }
 function status(t){ $('#scan-status').textContent = t; }
 
@@ -1200,6 +1200,7 @@ async function startScan(){
 function stopScan(){
   scanning = false; $('#scan-btn').textContent = T('Scanner un code-barres'); $('#viewfinder').classList.remove('on');
   if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+  try { $('#video').srcObject = null; } catch(e){}
   if (zxing){ try { zxing.reset(); } catch(e){} zxing = null; }
 }
 function found(code){ stopScan(); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} lookup(code); }
@@ -1211,7 +1212,9 @@ async function ocr(file, out, msg){
   msg.textContent = T('Lecture de la photo… (la première fois, cela peut prendre une minute)');
   try {
     if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
-    const r = await Tesseract.recognize(file, LANG === 'en' ? 'eng' : 'fra', {logger: m => { if (m.status === 'recognizing text') msg.textContent = T('Lecture… {p} %', {p: Math.round(m.progress * 100)}); }});
+    const r = await Tesseract.recognize(file, LANG === 'en' ? 'eng' : 'fra', {logger: m => { const p = Math.round((m.progress || 0) * 100); const live = document.getElementById('ocr-live');
+      const t = m.status === 'recognizing text' ? T('Lecture… {p} %', {p}) : /load/.test(m.status || '') ? (LANG === 'en' ? 'Preparing the reader… ' : 'Préparation de la lecture… ') + p + ' %' : null;
+      if (t){ msg.textContent = t; if (live) live.textContent = t; } }});
     const txt = r.data.text.trim(), conf = r.data.confidence || 0;
     const words = txt.split(/[\s,;.:()]+/).filter(Boolean);
     const good = words.filter(w => /^[a-zà-ÿœæ'’-]{3,}$/i.test(w)).length / Math.max(words.length, 1);
@@ -1254,22 +1257,74 @@ function photoHelp(){
     <button class="btn alt" id="help-photo">${en ? 'Take another photo' : 'Reprendre une photo'}</button>`;
   $('#result').hidden = false; document.body.classList.add('sheet-open');
   $('#help-scan').addEventListener('click', () => { $('#result').hidden = true; document.body.classList.remove('sheet-open'); window.scrollTo({top: 0, behavior: 'smooth'}); startScan(); });
-  $('#help-photo').addEventListener('click', () => { $('#result').hidden = true; document.body.classList.remove('sheet-open'); $('#ing-photo').click(); });
+  $('#help-photo').addEventListener('click', () => takePhoto('ing'));
 }
-$('#ing-photo').addEventListener('change', async e => {
-  const f = e.target.files[0]; if (!f) return;
-  e.target.value = ''; track('photo-ingredients');
-  status(LANG === 'en' ? 'Reading the photo…' : 'Lecture de la photo…');
+function busySheet(title){
+  $('#result-body').innerHTML = `<h2>${title}</h2><div class="soft"><b id="ocr-live">${LANG === 'en' ? 'Reading the photo…' : 'Lecture de la photo…'}</b><br><span class="muted">${LANG === 'en' ? 'The first time, this can take up to a minute. Keep the app open.' : "La première fois, cela peut prendre jusqu'à une minute. Gardez l'appli ouverte."}</span></div>`;
+  $('#result').hidden = false; document.body.classList.add('sheet-open');
+}
+function closeSheet(){ $('#result').hidden = true; document.body.classList.remove('sheet-open'); }
+async function handleIngPhoto(f){
+  if (!f) return;
+  track('photo-ingredients');
+  busySheet(LANG === 'en' ? 'Reading the photo' : 'Lecture de la photo');
   const code = await barcodeFromImage(f);
-  if (code){ status(''); return lookup(code); }
-  status('');
+  if (code){ closeSheet(); return lookup(code); }
   $('#ing-panel').open = true;
-  $('#ing-msg').textContent = T('Lecture de la photo… (la première fois, cela peut prendre une minute)');
-  try { $('#ing-panel').scrollIntoView({behavior: 'smooth', block: 'start'}); } catch(err){ $('#ing-panel').scrollIntoView(); }
   const ok = await ocr(f, $('#ing-text'), $('#ing-msg'));
+  closeSheet();
   if (ok) analyseIngredients();
   else if ($('#ing-msg').dataset.bad) photoHelp();
-});
+  else { try { $('#ing-panel').scrollIntoView({behavior: 'smooth', block: 'start'}); } catch(err){} }
+}
+async function handleMenuPhoto(f){
+  if (!f) return;
+  busySheet(LANG === 'en' ? 'Reading the menu' : 'Lecture du menu');
+  const ok = await ocr(f, $('#menu-text'), $('#menu-msg'));
+  closeSheet();
+  if (ok) analyseMenu($('#menu-text').value);
+}
+$('#ing-photo').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; handleIngPhoto(f); });
+
+/* Appareil photo intégré : la photo se prend sans quitter l'appli
+   (sur Android, quitter l'appli pour l'appareil photo la fait parfois redémarrer et la photo est perdue) */
+let snapStream = null, snapTarget = 'ing';
+function closeSnap(){
+  if (snapStream){ snapStream.getTracks().forEach(t => t.stop()); snapStream = null; }
+  const o = document.getElementById('snap'); if (o) o.remove();
+  document.body.classList.remove('sheet-open');
+}
+async function takePhoto(target){
+  snapTarget = target || 'ing';
+  closeSheet(); stopScan();
+  const input = snapTarget === 'menu' ? $('#menu-photo') : $('#ing-photo');
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return input.click();
+  const en = LANG === 'en';
+  const o = document.createElement('div'); o.id = 'snap';
+  o.innerHTML = `<video playsinline muted autoplay></video>
+    <p class="snap-hint">${snapTarget === 'menu' ? (en ? 'Frame the menu, flat and well lit' : 'Cadrez la carte, à plat et bien éclairée') : (en ? 'Frame the ingredient list, flat and well lit' : "Cadrez la liste d'ingrédients, à plat et bien éclairée")}</p>
+    <div class="snap-bar"><button class="snap-alt" data-s="cancel">${en ? 'Cancel' : 'Annuler'}</button><button class="snap-shot" data-s="shot" aria-label="${en ? 'Take the photo' : 'Prendre la photo'}"></button><button class="snap-alt" data-s="gal">${en ? 'Gallery' : 'Galerie'}</button></div>`;
+  document.body.appendChild(o); document.body.classList.add('sheet-open');
+  o.addEventListener('click', async e => {
+    const b = e.target.closest('[data-s]'); if (!b) return;
+    if (b.dataset.s === 'cancel') return closeSnap();
+    if (b.dataset.s === 'gal'){ closeSnap(); return input.click(); }
+    const v = o.querySelector('video'); if (!v.videoWidth) return;
+    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    try { navigator.vibrate && navigator.vibrate(40); } catch(err){}
+    c.toBlob(blob => { closeSnap(); if (snapTarget === 'menu') handleMenuPhoto(blob); else handleIngPhoto(blob); }, 'image/jpeg', 0.92);
+  });
+  try {
+    snapStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}, height: {ideal: 1080}}});
+    const v = o.querySelector('video'); v.srcObject = snapStream; await v.play();
+  } catch(e){ closeSnap(); input.click(); }
+}
+window.takePhoto = takePhoto;
+$('#ing-photo-btn').addEventListener('click', () => takePhoto('ing'));
+$('#menu-photo-btn').addEventListener('click', () => takePhoto('menu'));
+/* Quand l'appli passe en arrière-plan, on libère la caméra */
+document.addEventListener('visibilitychange', () => { if (document.hidden){ stopScan(); closeSnap(); } });
 function analyseIngredients(){
   const text = $('#ing-text').value; if (!text.trim()) return;
   track('analyse-texte');
@@ -1308,11 +1363,7 @@ function analyseMenu(text){
 }
 $('#menu-out').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) renderResult(window._menu[+b.dataset.i].ev); });
 $('#menu-go').addEventListener('click', () => analyseMenu($('#menu-text').value));
-$('#menu-photo').addEventListener('change', async e => {
-  const f = e.target.files[0]; if (!f) return;
-  if (await ocr(f, $('#menu-text'), $('#menu-msg'))) analyseMenu($('#menu-text').value);
-  e.target.value = '';
-});
+$('#menu-photo').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; handleMenuPhoto(f); });
 
 /* Dictée vocale */
 document.querySelectorAll('[data-dictate]').forEach(btn => {
