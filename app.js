@@ -1138,6 +1138,7 @@ function notFound(code){
     <h3>${NQ('Chercher par son nom','Search by name')}</h3>
     <div style="display:flex;gap:8px"><input id="nf-q" type="search" style="flex:1;font:inherit;padding:10px;border-radius:12px;border:1.5px solid var(--line)" placeholder="${NQ('Ex. : Kellogg’s Special K','E.g. Kellogg’s Special K')}"><button class="btn" id="nf-go" style="margin:0">${NQ('Chercher','Search')}</button></div>
     <div id="nf-res"></div>
+    <button class="btn alt" data-front="1">${NQ('📷 Photographier le devant du paquet','📷 Photograph the front of the pack')}</button>
     <h3>${NQ('Ou photographier les ingrédients','Or photograph the ingredients')}</h3>
     <button class="btn" id="nf-photo">${T('Photographier les ingrédients')}</button>
     <p class="source">${NQ('Le produit peut exister sous un autre code (autre format, autre pays). ','The product may exist under another code (other size, other country). ')}<a href="https://world.openfoodfacts.org/product/${encodeURIComponent(code)}" target="_blank" rel="noopener">${NQ('Ajouter ce produit sur Open Food Facts','Add this product to Open Food Facts')}</a> ${NQ('aide toutes les personnes qui le scanneront après vous.','helps everyone who scans it after you.')}</p>`;
@@ -1170,17 +1171,29 @@ function renderHistory(){
 $('#history').addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) lookup(b.dataset.code); });
 
 /* ---------- Scanner de code-barres ---------- */
-let stream = null, zxing = null, scanning = false;
+let stream = null, zxing = null, scanning = false, camTimer = null;
+const CAM = {facingMode: 'environment', width: {ideal: 1280}, height: {ideal: 720}};
+/* La caméra reste prête 30 s après un scan : le scan suivant démarre tout de suite */
+function releaseCam(){ clearTimeout(camTimer); camTimer = null; if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; } try { $('#video').srcObject = null; } catch(e){} }
+async function getCam(){
+  clearTimeout(camTimer); camTimer = null;
+  if (stream && stream.getVideoTracks().some(t => t.readyState === 'live')) return stream;
+  stream = await navigator.mediaDevices.getUserMedia({video: CAM});
+  return stream;
+}
+/* Sans détecteur intégré, on prépare la bibliothèque de lecture à l'avance */
+if (!('BarcodeDetector' in window)) setTimeout(() => { if (!window.ZXing) loadScript('https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js').catch(() => {}); }, 2500);
 async function startScan(){
-  if (scanning) return stopScan();
-  const video = $('#video');
-  scanning = true; $('#scan-btn').textContent = T('Arrêter'); $('#viewfinder').classList.add('on');
-  status(T('Visez le code-barres'));
+  if (scanning) return stopScan(true);
+  const video = $('#video'), vf = $('#viewfinder');
+  scanning = true; $('#scan-btn').textContent = T('Arrêter'); vf.classList.add('on'); vf.classList.remove('live');
+  status(T('Ouverture de la caméra…'));
+  const live = () => { if (scanning){ vf.classList.add('live'); status(T('Visez le code-barres')); } };
+  video.addEventListener('playing', live, {once: true});
   try {
     if ('BarcodeDetector' in window){
       const det = new BarcodeDetector({formats: ['ean_13','ean_8','upc_a','upc_e']});
-      stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}});
-      video.srcObject = stream; await video.play();
+      video.srcObject = await getCam(); await video.play(); if (!video.paused) live();
       const loop = async () => {
         if (!scanning) return;
         try { const c = await det.detect(video); if (c.length) return found(c[0].rawValue); } catch(e){}
@@ -1190,18 +1203,20 @@ async function startScan(){
     } else {
       if (!window.ZXing) await loadScript('https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js');
       zxing = new ZXing.BrowserMultiFormatReader();
-      await zxing.decodeFromVideoDevice(undefined, video, res => { if (res && scanning) found(res.getText()); });
+      video.srcObject = await getCam(); await video.play(); if (!video.paused) live();
+      zxing.decodeFromStream(video.srcObject, video, res => { if (res && scanning) found(res.getText()); });
     }
   } catch(e){
-    stopScan();
+    stopScan(true);
     status(T("La caméra n'est pas accessible ici. Autorisez-la dans les réglages, ou tapez le code sous le code-barres."));
   }
 }
-function stopScan(){
-  scanning = false; $('#scan-btn').textContent = T('Scanner un code-barres'); $('#viewfinder').classList.remove('on');
-  if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
-  try { $('#video').srcObject = null; } catch(e){}
+function stopScan(now){
+  scanning = false; $('#scan-btn').textContent = T('Scanner un code-barres'); $('#viewfinder').classList.remove('on', 'live');
   if (zxing){ try { zxing.reset(); } catch(e){} zxing = null; }
+  try { $('#video').pause(); } catch(e){}
+  if (now === true) releaseCam();
+  else if (stream){ clearTimeout(camTimer); camTimer = setTimeout(releaseCam, 30000); }
 }
 function found(code){ stopScan(); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} lookup(code); }
 $('#scan-btn').addEventListener('click', startScan);
@@ -1296,13 +1311,13 @@ function closeSnap(){
 }
 async function takePhoto(target){
   snapTarget = target || 'ing';
-  closeSheet(); stopScan();
-  const input = snapTarget === 'menu' ? $('#menu-photo') : $('#ing-photo');
+  closeSheet(); stopScan(true);
+  const input = snapTarget === 'menu' ? $('#menu-photo') : snapTarget === 'front' ? frontInput() : $('#ing-photo');
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return input.click();
   const en = LANG === 'en';
   const o = document.createElement('div'); o.id = 'snap';
   o.innerHTML = `<video playsinline muted autoplay></video>
-    <p class="snap-hint">${snapTarget === 'menu' ? (en ? 'Frame the menu, flat and well lit' : 'Cadrez la carte, à plat et bien éclairée') : (en ? 'Frame the ingredient list, flat and well lit' : "Cadrez la liste d'ingrédients, à plat et bien éclairée")}</p>
+    <p class="snap-hint">${snapTarget === 'front' ? (en ? 'Frame the brand and product name on the front of the pack' : 'Cadrez la marque et le nom du produit, sur le devant du paquet') : snapTarget === 'menu' ? (en ? 'Frame the menu, flat and well lit' : 'Cadrez la carte, à plat et bien éclairée') : (en ? 'Frame the ingredient list, flat and well lit' : "Cadrez la liste d'ingrédients, à plat et bien éclairée")}</p>
     <div class="snap-bar"><button class="snap-alt" data-s="cancel">${en ? 'Cancel' : 'Annuler'}</button><button class="snap-shot" data-s="shot" aria-label="${en ? 'Take the photo' : 'Prendre la photo'}"></button><button class="snap-alt" data-s="gal">${en ? 'Gallery' : 'Galerie'}</button></div>`;
   document.body.appendChild(o); document.body.classList.add('sheet-open');
   o.addEventListener('click', async e => {
@@ -1313,7 +1328,7 @@ async function takePhoto(target){
     const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
     c.getContext('2d').drawImage(v, 0, 0);
     try { navigator.vibrate && navigator.vibrate(40); } catch(err){}
-    c.toBlob(blob => { closeSnap(); if (snapTarget === 'menu') handleMenuPhoto(blob); else handleIngPhoto(blob); }, 'image/jpeg', 0.92);
+    c.toBlob(blob => { closeSnap(); if (snapTarget === 'menu') handleMenuPhoto(blob); else if (snapTarget === 'front') handleFrontPhoto(blob); else handleIngPhoto(blob); }, 'image/jpeg', 0.92);
   });
   try {
     snapStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}, height: {ideal: 1080}}});
@@ -1321,10 +1336,64 @@ async function takePhoto(target){
   } catch(e){ closeSnap(); input.click(); }
 }
 window.takePhoto = takePhoto;
+/* ---------- Retrouver un produit par la photo de sa face avant ou par son nom ---------- */
+function frontInput(){
+  let i = document.getElementById('front-photo');
+  if (!i){ i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.hidden = true; i.id = 'front-photo'; document.body.appendChild(i);
+    i.addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; handleFrontPhoto(f); }); }
+  return i;
+}
+const NAME_BASES = {a: 'https://world.openfoodfacts.org', c: 'https://world.openbeautyfacts.org', m: 'https://world.openproductsfacts.org', v: 'https://world.openproductsfacts.org', n: 'https://world.openpetfoodfacts.org'};
+function curU(){ return window.EXT ? EXT.u : 'a'; }
+async function handleFrontPhoto(f){
+  if (!f) return;
+  track('photo-face');
+  busySheet(LANG === 'en' ? 'Reading the front of the pack' : 'Lecture du devant du paquet');
+  const code = await barcodeFromImage(f);
+  if (code){ closeSheet(); return lookup(code); }
+  let q = '';
+  try {
+    if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+    const live = document.getElementById('ocr-live');
+    const r = await Tesseract.recognize(f, LANG === 'en' ? 'eng' : 'fra', {logger: m => { const p = Math.round((m.progress || 0) * 100); const el = document.getElementById('ocr-live'); if (el) el.textContent = (m.status === 'recognizing text' ? (LANG === 'en' ? 'Reading… ' : 'Lecture… ') : (LANG === 'en' ? 'Preparing… ' : 'Préparation… ')) + p + ' %'; }});
+    const lines = (r.data.lines || []).map(l => ({h: (l.bbox.y1 - l.bbox.y0), t: l.text.replace(/[^A-Za-zÀ-ÿ0-9'’&+ -]/g, ' ').replace(/\s+/g, ' ').trim()}))
+      .filter(l => (l.t.match(/[A-Za-zÀ-ÿ]/g) || []).length >= 3);
+    lines.sort((a, b) => b.h - a.h);
+    q = lines.slice(0, 3).map(l => l.t.split(' ').filter(w => w.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 2).join(' ')).filter(Boolean).join(' ').split(' ').slice(0, 7).join(' ');
+  } catch(e){}
+  openNameSearch(q, true);
+}
+function openNameSearch(q, auto){
+  const en = LANG === 'en', u = curU();
+  $('#result-body').innerHTML = `<h2>${en ? 'Find the product by its name' : 'Retrouver le produit par son nom'}</h2>
+    <div class="soft">${auto ? (en ? 'Here is what we read on the pack. Correct it if needed (brand + product name), then choose the right product.' : "Voici ce que nous avons lu sur le paquet. Corrigez si besoin (la marque, puis le nom du produit), puis choisissez le bon produit.") : (en ? 'Type the brand and the product name.' : 'Tapez la marque et le nom du produit.')}</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><input id="ns-q" type="search" style="flex:1;font:inherit;padding:10px;border-radius:12px;border:1.5px solid var(--line)" value="${esc(q || '')}" placeholder="${en ? 'E.g. brand and product name' : 'Ex. : marque et nom du produit'}"><button class="btn" id="ns-go" style="width:auto;margin:0">${en ? 'Search' : 'Chercher'}</button></div>
+    <div id="ns-res"></div>
+    <button class="btn alt" id="ns-photo">${en ? 'Photograph the front again' : 'Reprendre la photo du devant'}</button>`;
+  $('#result').hidden = false; document.body.classList.add('sheet-open');
+  const go = async () => {
+    const v = $('#ns-q').value.trim(); if (!v) return;
+    const out = $('#ns-res'); out.innerHTML = `<p class="muted">${en ? 'Searching…' : 'Recherche…'}</p>`;
+    try {
+      const r = await fetch(`${NAME_BASES[u] || NAME_BASES.a}/cgi/search.pl?search_terms=${encodeURIComponent(v)}&search_simple=1&json=1&page_size=15&fields=code,product_name,product_name_fr,brands,quantity,image_front_small_url`);
+      const j = await r.json(), ps = (j.products || []).filter(x => x.code);
+      out.innerHTML = ps.length ? '<ul class="xlist">' + ps.map(x => `<li><button class="link" data-nsc="${esc(x.code)}" style="text-align:left;display:flex;gap:10px;align-items:center">${x.image_front_small_url ? `<img src="${esc(x.image_front_small_url)}" alt="" style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff">` : ''}<span>${esc(x.product_name_fr || x.product_name || x.code)}<br><small class="muted">${esc([x.brands, x.quantity].filter(Boolean).join(' · '))}</small></span></button></li>`).join('') + '</ul>'
+        : `<p class="muted">${en ? 'Nothing found. Try the brand alone, or photograph the ingredient list.' : 'Rien trouvé. Essayez avec la marque seule, ou photographiez la liste d’ingrédients.'}</p><button class="btn" data-photo="1">${en ? 'Photograph the ingredients' : 'Photographier les ingrédients'}</button>`;
+    } catch(e){ out.innerHTML = `<p class="muted">${en ? 'No connection to search.' : 'Pas de connexion pour chercher.'}</p>`; }
+  };
+  $('#ns-go').addEventListener('click', go);
+  $('#ns-q').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  $('#ns-res').addEventListener('click', e => { const b = e.target.closest('[data-nsc]'); if (b){ closeSheet(); lookup(b.dataset.nsc); } });
+  $('#ns-photo').addEventListener('click', () => takePhoto('front'));
+  if (q) go();
+}
+window.openNameSearch = openNameSearch;
+document.addEventListener('click', e => { const b = e.target.closest('[data-front]'); if (b){ e.preventDefault(); takePhoto('front'); } });
+
 $('#ing-photo-btn').addEventListener('click', () => takePhoto('ing'));
 $('#menu-photo-btn').addEventListener('click', () => takePhoto('menu'));
 /* Quand l'appli passe en arrière-plan, on libère la caméra */
-document.addEventListener('visibilitychange', () => { if (document.hidden){ stopScan(); closeSnap(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden){ stopScan(true); closeSnap(); } });
 function analyseIngredients(){
   const text = $('#ing-text').value; if (!text.trim()) return;
   track('analyse-texte');

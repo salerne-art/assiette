@@ -300,7 +300,7 @@ const EN = {
   "NOTFOUND":"The code {c} isn't in Open Food Facts yet. Photograph the ingredients list: we'll analyse it anyway.",
   "Photographier les ingrédients":"Photograph the ingredients",
   "Vous pouvez aussi ajouter ce produit sur openfoodfacts.org pour aider les suivants.":"You can also add this product on openfoodfacts.org to help the next person.",
-  "Derniers scans":"Recent scans", "Arrêter":"Stop", "Visez le code-barres":"Aim at the barcode", "Scanner un code-barres":"Scan a barcode",
+  "Derniers scans":"Recent scans", "Arrêter":"Stop", "Visez le code-barres":"Aim at the barcode", "Ouverture de la caméra…":"Opening the camera…", "Scanner un code-barres":"Scan a barcode",
   "La caméra n'est pas accessible ici. Autorisez-la dans les réglages, ou tapez le code sous le code-barres.":"The camera isn't available here. Allow it in your settings, or type the number under the barcode.",
   "Un code-barres compte 8 ou 13 chiffres.":"A barcode has 8 or 13 digits.",
   "Lecture de la photo… (la première fois, cela peut prendre une minute)":"Reading the photo… (the first time, this can take a minute)",
