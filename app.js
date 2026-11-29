@@ -729,15 +729,32 @@ function antiBlock(ev, m){
 /* ---------- À la place : alternatives plus douces ---------- */
 const RL = (f, e) => LANG === 'en' ? e : f;
 const FAM_GROUPS = {prot: ['Viandes','Poissons','Œufs et laitages','Légumineuses'], leg: ['Légumes'], fec: ['Céréales'], fruit: ['Fruits']};
+const RECIPES_URL = 'https://recettesanshistamine.fr/recettes.html';
+/* Famille de remplacement : une suggestion doit rester dans la même famille que l'aliment refusé
+   (on ne propose pas des herbes à la place d'une brioche). Sans équivalent dans la table : pas de suggestion. */
+function swapFamily(ev){
+  const c = (ev.cats || []).join(' '), t = norm(ev.title || '');
+  if (/en:(viennoiseries|sweet-pastries|brioches|cakes|biscuits|sweet-snacks|desserts|chocolates|confectioneries|pastries|breakfast-cereals|sweet-spreads|ice-creams)/.test(c)
+    || /brioche|viennoiserie|croissant|pain au chocolat|chocolatine|gateau|biscuit|cake|madeleine|muffin|cookie|patisserie|tarte|chocolat|bonbon|confiserie|pate a tartiner|glace|creme dessert|crepe|gaufre/.test(t)) return 'sucre';
+  if (/en:(sauces|condiments|dressings|spices|mayonnaises|mustards|ketchup)/.test(c) || /sauce|ketchup|mayonnaise|moutarde|vinaigrette|epice|assaisonnement/.test(t)) return 'cond';
+  if (/en:(beverages|drinks|juices|sodas|waters)/.test(c)) return 'boisson';
+  if (/en:(meals|prepared-meals|pizzas|sandwiches|soups|salads)/.test(c)) return 'plat';
+  const fam = typeof family === 'function' ? family(ev) : 'autre';
+  if (FAM_GROUPS[fam]) return fam;
+  /* Aliment brut saisi seul : on reste dans son propre groupe (une huile contre une autre huile, etc.) */
+  if (ev.source === 'aliment' && ev.foods && ev.foods.length === 1) return 'brut';
+  return 'autre';
+}
 function swapBlock(ev, m){
   if (ev.empty) return '';
   const w = personVerdict(ev, m).worst; if (w == null || w < 2) return '';
-  const fam = typeof family === 'function' ? family(ev) : 'autre';
-  const groups = FAM_GROUPS[fam] || (ev.foods && ev.foods[0] ? [ev.foods[0].gid] : []);
+  const fam = swapFamily(ev);
+  const groups = FAM_GROUPS[fam] || (fam === 'brut' ? [ev.foods[0].gid] : []);
   const own = new Set((ev.foods || []).map(f => f.id));
   const seed = [...(ev.title || '')].reduce((s, ch) => s * 31 + ch.charCodeAt(0) >>> 0, 7);
-  const g0 = ev.foods && ev.foods[0] ? ev.foods[0].gid : '';
-  const alts = FOODS.filter(f => groups.includes(f.gid) && !own.has(f.id) && !(fam === 'prot' && /beurre|crème|creme|lait|huile|yaourt/i.test(f.id)))
+  const g0 = (ev.foods && ev.foods[0] ? ev.foods[0].gid : '');
+  const alts = !groups.length ? [] : FOODS.filter(f => groups.includes(f.gid) && !own.has(f.id) && !(fam === 'prot' && /beurre|crème|creme|lait|huile|yaourt/i.test(f.id))
+      && !(fam === 'fec' && /levure|bicarbonate|germe|extrait/i.test(f.id)))
     .map(f => ({f, v: personVerdict(evaluate({title: f.n, rawFood: f, source: 'aliment'}), m).worst}))
     .filter(x => x.v != null && x.v <= 1)
     .sort((x, y) => (y.f.gid === g0) - (x.f.gid === g0) || x.v - y.v || (((seed ^ x.f.id.length * 2654435761) >>> 0) - ((seed ^ y.f.id.length * 2654435761) >>> 0)))
@@ -746,9 +763,9 @@ function swapBlock(ev, m){
   const canned = /en:canned|conserve|en:canned-foods/i.test((ev.cats || []).join(' ') + ' ' + norm(ev.title));
   let h = `<h3>${RL('À la place','Instead')}</h3><div class="soft">`;
   if (hist && (canned || ev.nova >= 3 || (ev.foods || []).some(f => /P|C|F/.test(f.t || '')))) h += `<p style="margin:4px 0">${RL('La version fraîche ou surgelée, cuisinée et mangée tout de suite, est souvent mieux tolérée.','The fresh or frozen version, cooked and eaten right away, is often better tolerated.')}</p>`;
-  if (alts.length) h += `<p style="margin:4px 0"><b>${RL('Aliments qui vous conviennent mieux','Foods that suit you better')} :</b></p><div class="ichips">${alts.map(x => `<button class="ichip of" data-swap="${esc(x.f.id)}">${dot(x.v)} ${esc(x.f.n)}</button>`).join('')}</div>`;
+  if (alts.length) h += `<p style="margin:4px 0"><b>${RL('Équivalents qui vous conviennent mieux','Equivalents that suit you better')} :</b></p><div class="ichips">${alts.map(x => `<button class="ichip of" data-swap="${esc(x.f.id)}">${dot(x.v)} ${esc(x.f.n)}</button>`).join('')}</div>`;
   if (ev.code) h += `<button class="btn alt" id="swap-search" data-cats="${esc((ev.cats || []).slice(-1)[0] || '')}" data-code="${esc(ev.code)}">${RL('Chercher des produits similaires mieux adaptés','Find similar products that suit me better')}</button><div id="swap-out"></div>`;
-  if (!alts.length && !ev.code) h += `<p class="muted" style="margin:4px 0">${RL('Pas d’alternative repérée dans la table pour l’instant.','No alternative found in the table yet.')}</p>`;
+  if (!alts.length) h += `<p style="margin:4px 0">${RL('Envie de la même chose, en version maison ?','Craving the same thing, homemade?')} <a href="${RECIPES_URL}" target="_blank" rel="noopener">${RL('Voir les idées recettes','See recipe ideas')}</a></p>`;
   return h + `</div>`;
 }
 async function swapSearch(btn){
