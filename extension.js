@@ -183,6 +183,14 @@ function allergyBox(text){
   return rows.map(({p, r}) => (r.direct.length ? `<div class="algbox" role="alert"><b>${L('Allergie','Allergy')}${many ? ' · ' + esc(p.name) : ''}</b>${L('Contient : ','Contains: ')}${esc(r.direct.join(', '))}<small>${L('Y compris si c’est écrit « peut contenir des traces de… ».','Including when it says “may contain traces of…”.')}</small></div>` : '') +
     r.cross.map(c => `<div class="algcross"><b>${L('Réaction croisée possible','Possible cross-reaction')}${many ? ' · ' + esc(p.name) : ''}</b>${esc(c.a)} → ${esc(c.m.join(', '))}<small>${L('Pas toujours : beaucoup de personnes allergiques tolèrent ces aliments. À voir avec votre allergologue.','Not always: many allergic people tolerate these foods. Check with your allergist.')}</small></div>`).join('')).join('');
 }
+/* Version gratuite hors Assiette : uniquement l'alerte rouge (allergie déclarée trouvée dans la composition) */
+function allergyRedOnly(text){
+  const ppl = allergyPeople(); if (!ppl.length) return '';
+  const many = ppl.length > 1;
+  const rows = ppl.map(p => ({p, d: allergyCheck(p.allergies, text).direct})).filter(x => x.d.length);
+  if (!rows.length) return `<div class="soft algok">${L('Mes allergies : rien trouvé dans la composition disponible.','My allergies: nothing found in the available ingredients.')}</div>`;
+  return rows.map(({p, d}) => `<div class="algbox" role="alert"><b>${L('Allergie','Allergy')}${many ? ' · ' + esc(p.name) : ''}</b>${L('Contient : ','Contains: ')}${esc(d.join(', '))}</div>`).join('');
+}
 const allergyDirect = text => allergyPeople().flatMap(p => allergyCheck(p.allergies, text).direct);
 
 /* ---------- Jauges (même dessin que l'Assiette) ---------- */
@@ -235,6 +243,7 @@ function analyse({title, subtitle = '', img = '', text, code = '', u = univers, 
   const words = [L('Aucun repère officiel trouvé','No official flag found'), L('À connaître','Worth knowing'), L('Vigilance','Take care'), L('Nombreux repères','Many flags')];
   let h = `<div class="rhead">${img ? `<img src="${esc(img)}" alt="">` : ''}<div><h2>${esc(title)}</h2>${subtitle ? `<p class="muted">${esc(subtitle)}</p>` : ''}</div></div>`;
   if (note) h += `<div class="soft">${esc(note)}</div>`;
+  if (text.trim() && window.MEMBRE && !MEMBRE.essayer(u, code || norm(title))){ h += allergyRedOnly(title + ' ' + text) + MEMBRE.teaser(L('Le détail complet (repères officiels, sensibilités, composition, petit kit)','The full detail (official flags, sensitivities, ingredients, kit)'), u) + feedback(title, code); openSheet(h); return; }
   if (text.trim() && window.verdictHTML){
     const mh = mineHit(norm(text)), ad = allergyDirect(title + ' ' + text);
     const rh = window.restrHits ? window.restrHits(title + ' ' + text) : [];
@@ -246,7 +255,6 @@ function analyse({title, subtitle = '', img = '', text, code = '', u = univers, 
     if (window.restrBox) h += window.restrBox(title + ' ' + text);
     if (window.dietBoxText) h += window.dietBoxText(title + ' ' + text);
   }
-  if (text.trim() && window.MEMBRE && !MEMBRE.essayer(u, code || norm(title))){ h += MEMBRE.teaser(L('Le détail complet (repères officiels, sensibilités, composition, petit kit)','The full detail (official flags, sensitivities, ingredients, kit)'), u); h += feedback(title, code); openSheet(h); return; }
   if (!text.trim()) h += `<div class="soft">${L("La composition de ce produit n'est pas dans la base. Photographiez la liste d'ingrédients au dos : l'analyse se fait sur le téléphone.","This product's ingredients are not in the database. Photograph the ingredient list on the back: the analysis runs on the phone.")}</div><button class="btn" data-photo="1">${L("Photographier les ingrédients","Photograph the ingredients")}</button>`;
   else {
     h += gauge(L('Repères officiels','Official flags'), c, words[c] + (n ? ' · ' + n : ''), L('Les mêmes pour tout le monde : allergènes déclarés, substances sensibilisantes, mentions de danger.','The same for everyone: declared allergens, sensitising substances, hazard statements.'));

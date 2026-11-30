@@ -1031,7 +1031,7 @@ function mesuresHTML(){
 const LL = (f, e) => LANG === 'en' ? e : f;
 const today = () => new Date().toISOString().slice(0, 10);
 function getDay(){ const j = store.get('journee', null); return j && j.date === today() ? j : {date: today(), items: []}; }
-function addToDay(item){ const j = getDay(); j.items.push(item); store.set('journee', j); renderDay(); }
+function addToDay(item){ const j = getDay(); j.items.push(item); store.set('journee', j); if (typeof carnetAjoutRepas === 'function') carnetAjoutRepas(item); renderDay(); }
 /* Glucides estimés par familles d'aliments quand l'étiquette ne les donne pas : 0 peu, 1 moyen, 2 riche */
 function carbClass(ev){
   const n = ev.nutr;
@@ -1854,7 +1854,8 @@ const HICON = {
   contact: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   mentions: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
   statut: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>',
-  assiette: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M4 4l3 3"/>'
+  assiette: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M4 4l3 3"/>',
+  carnet: '<path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z"/><path d="M9 3v18M12 8h4M12 12h4"/>'
 };
 const tile = (k, t, s) => `<button class="hubtile" data-hub="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${HICON[k]}</svg><b>${t}</b><small>${s}</small></button>`;
 
@@ -1898,6 +1899,7 @@ function renderHub(){
     ${tile('sens', HL('Ma liste de sensibilités','My sensitivities'), HL('Ce à quoi je réagis','What I react to'))}
     ${tile('reagi', HL('J’ai réagi','I reacted'), HL('Ingrédients en commun','Shared ingredients'))}
     ${tile('journee', HL('Ma journée','My day'), HL('Bilan doux et repas suivant','Gentle summary and next meal'))}
+    ${tile('carnet', HL('Mon carnet de bien-être','My wellbeing journal'), HL('Repas, sensations, statistiques','Meals, feelings, statistics'))}
   </div>
   <h3>${HL('À plusieurs','Together')}</h3><div class="hubgrid">
     ${tile('table', HL('Ma tablée','My table'), HL('Le foyer et les invités','Household and guests'))}
@@ -1938,6 +1940,7 @@ document.addEventListener('click', e => {
   if (k === 'contact'){ location.href = 'mailto:' + (window.CONTACT_EMAIL || 'justeuneassiette@gmail.com') + '?subject=' + encodeURIComponent(HL('Contact Juste une Assiette','Contact Juste une Assiette')); return; }
   if (k === 'mentions') return goTo('info', '#mentions');
   if (k === 'statut') return MEMBRE.fiche();
+  if (k === 'carnet') return carnetFiche();
   if (k === 'assiette') return $('#result-body') && (($('#result-body').innerHTML = `<h2>${HL('Scanner l’assiette','Scan the plate')}</h2><div class="soft">${HL('Bientôt : photographiez un plat ou un menu pour une estimation selon vos profils. Fonction de l’Accès total.','Coming soon: photograph a dish or a menu for an estimate based on your profiles. A Full access feature.')}</div>`), ($('#result').hidden = false), document.body.classList.add('sheet-open'));
   if (k === 'partage') return goTo('table', '#partage');
   if (k === 'voyage') return goTo('table', '#voyage');
@@ -2136,7 +2139,7 @@ const MEMBRE = {
     let h = `<h2>${MBL('Mon statut','My status')}</h2><div class="soft"><p style="margin:0"><b>${esc(this.libelle())}</b></p></div>`;
     if (!ABONNEMENT.actif) h += `<p class="muted" style="font-size:14px">${MBL('Pendant la phase de test, toutes les fonctions sont ouvertes à tous.','During the test phase, every feature is open to everyone.')}</p>`;
     h += `<h3>${MBL('Ce qui reste gratuit, à vie','What stays free, for life')}</h3><p>${MBL('Le scan des aliments, les profils liés à une maladie ou une allergie, l’alerte de vos allergies dans tous les univers.','Food scanning, profiles linked to an illness or allergy, allergy alerts in every universe.')}</p>
-      <h3>${MBL('Membre','Member')} · ${ABONNEMENT.prixMembre}</h3><p>${MBL('Le détail complet dans les univers Corps, Maison, Mode et Animaux, et l’idée du mois sur le site de recettes. Achat ponctuel, sans renouvellement automatique.','Full detail in the Body, Home, Fashion and Pets universes, and the idea of the month on the recipe site. One-off purchase, no automatic renewal.')}</p>`;
+      <h3>${MBL('Membre','Member')} · ${ABONNEMENT.prixMembre}</h3><p>${MBL('Le détail complet dans les univers Corps, Maison, Mode et Animaux, le carnet de bien-être, et l’idée du mois sur le site de recettes. Achat ponctuel, sans renouvellement automatique.','Full detail in the Body, Home, Fashion and Pets universes, the wellbeing journal, and the idea of the month on the recipe site. One-off purchase, no automatic renewal.')}</p>`;
     if (ABONNEMENT.montrerTotal) h += `<h3>${MBL('Accès total','Full access')}</h3><p>${MBL('Tout l’accès Membre, plus les analyses par photo d’un plat ou d’un menu.','Everything in Member, plus photo analysis of a dish or a menu.')}</p>`;
     if (n === 'gratuit') h += `<h3>${MBL('Pour découvrir','To try it out')}</h3><p>${MBL('Quelques analyses détaillées sont offertes pour découvrir : ','A few detailed analyses are offered to try: ')}${['c','m','v'].map(u => esc(MBL(UNOMS[u][0], UNOMS[u][1])) + ' ' + this.restant(u) + '/' + ABONNEMENT.essai[u]).join(' · ')}.</p>`;
     h += `<a class="btn alt" href="${ABONNEMENT.lienOffres}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${MBL('Devenir Membre','Become a Member')}</a>
@@ -2176,6 +2179,98 @@ async function ideeDuMois(){
     $('#idee-plus-tard').addEventListener('click', vu);
   } catch(err){}
 }
+
+/* ---------- Mon carnet de bien-être (Membre) ----------
+   Repas (repris de « J'ai mangé ça » ou écrits), quantités, sensations du jour, note libre,
+   vue sur 30 jours et statistiques. L'appli montre des chiffres, elle ne conseille rien.
+   Tout reste sur le téléphone ; sauvegarde et export à la demande. */
+const CB = (f, e) => LANG === 'en' ? e : f;
+const SENS = [['dig', ['Digestion', 'Digestion']], ['peau', ['Peau', 'Skin']], ['fatigue', ['Fatigue', 'Fatigue']], ['tete', ['Maux de tête', 'Headache']], ['autre', ['Autre gêne', 'Other discomfort']]];
+const NIV = [['Aucune', 'None'], ['Légère', 'Mild'], ['Moyenne', 'Moderate'], ['Forte', 'Strong']];
+const QTE = [['', '—'], ['petite', ['Petite portion', 'Small portion']], ['normale', ['Portion normale', 'Normal portion']], ['grande', ['Grande portion', 'Large portion']]];
+const carnet = () => store.get('carnet', {});
+const carnetSave = c => store.set('carnet', c);
+const jourDe = (c, d) => (c[d] = c[d] || {repas: [], sens: {}, note: ''});
+function carnetAjoutRepas(item){ const c = carnet(), d = today(); jourDe(c, d).repas.push({t: item.t, h: item.h, at: item.at || Date.now(), q: ''}); carnetSave(c); }
+function joursListe(n){ const out = []; for (let i = n - 1; i >= 0; i--){ const x = new Date(); x.setDate(x.getDate() - i); out.push(x.toISOString().slice(0, 10)); } return out; }
+const pire = j => Math.max(0, ...Object.values((j && j.sens) || {}).map(Number));
+const nomsDe = t => { const f = findFoods(t).map(x => x.n); return f.length ? f : [String(t).trim().toLowerCase()]; };
+function carnetStats(){
+  const c = carnet(), jours = Object.keys(c).sort(), notes = jours.filter(d => Object.keys(c[d].sens || {}).length);
+  const diff = notes.filter(d => pire(c[d]) >= 2), autres = notes.filter(d => pire(c[d]) < 2);
+  const veille = d => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 1); return x.toISOString().slice(0, 10); };
+  const mange = d => new Set([d, veille(d)].flatMap(k => ((c[k] || {}).repas || []).flatMap(r => nomsDe(r.t))));
+  const cnt = {}, cntAutres = {};
+  diff.forEach(d => mange(d).forEach(n => { cnt[n] = (cnt[n] || 0) + 1; }));
+  autres.forEach(d => mange(d).forEach(n => { cntAutres[n] = (cntAutres[n] || 0) + 1; }));
+  const lignes = Object.keys(cnt).filter(n => cnt[n] >= 2).sort((a, b) => cnt[b] - cnt[a]).slice(0, 8)
+    .map(n => ({n, d: cnt[n], nd: diff.length, a: cntAutres[n] || 0, na: autres.length}));
+  return {diff: diff.length, autres: autres.length, lignes};
+}
+function carnetFiche(d){
+  if (window.MEMBRE && !MEMBRE.peut('membre')){
+    const n = Object.keys(carnet()).length;
+    $('#result-body').innerHTML = `<h2>${CB('Mon carnet de bien-être','My wellbeing journal')}</h2>` + (n ? `<div class="soft"><p style="margin:0"><b>${CB(n + ' journées vous attendent.', n + ' days are waiting for you.')}</b> ${CB('Rien n’est effacé : elles réapparaissent dès que vous devenez Membre.','Nothing is deleted: they reappear as soon as you become a Member.')}</p></div>` : '') + MEMBRE.teaser(CB('Le carnet de bien-être (repas, sensations, statistiques sur un mois)','The wellbeing journal (meals, how you feel, monthly statistics)'));
+    $('#result').hidden = false; document.body.classList.add('sheet-open'); return;
+  }
+  d = d || today();
+  const c = carnet(), j = jourDe(c, d), dt = new Date(d + 'T12:00:00').toLocaleDateString(LANG === 'en' ? 'en-GB' : 'fr-FR', {weekday: 'long', day: 'numeric', month: 'long'});
+  const cal = joursListe(30).map(k => { const p = c[k] && Object.keys(c[k].sens || {}).length ? pire(c[k]) : null; const col = p == null ? 'var(--line)' : ['var(--vert)','var(--jaune)','var(--orange)','var(--rouge)'][p];
+    return `<button data-cbj="${k}" title="${k}" aria-label="${k}" style="width:100%;aspect-ratio:1;border-radius:6px;border:${k === d ? '2px solid var(--ink)' : '0'};background:${col};padding:0"></button>`; }).join('');
+  const st = carnetStats();
+  let h = `<h2>${CB('Mon carnet de bien-être','My wellbeing journal')}</h2>
+  <p class="muted" style="font-size:14px">${CB('30 derniers jours : la couleur montre la plus forte gêne notée. Touchez un jour pour l’ouvrir.','Last 30 days: the colour shows the strongest discomfort noted. Tap a day to open it.')}</p>
+  <div style="display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:6px 0 14px">${cal}</div>
+  <h3 style="text-transform:capitalize">${esc(dt)}</h3>
+  <h3>${CB('Ce que j’ai mangé','What I ate')}</h3>`;
+  h += j.repas.length ? '<ul class="table-list">' + j.repas.map((r, i) => `<li style="display:block"><b>${esc(r.t)}</b><div style="display:flex;gap:8px;margin-top:4px"><select data-cbq="${i}" aria-label="${CB('Quantité','Quantity')}">${QTE.map(([v, l]) => `<option value="${v}"${r.q === v ? ' selected' : ''}>${esc(Array.isArray(l) ? CB(l[0], l[1]) : l)}</option>`).join('')}</select><button class="link" data-cbdel="${i}">${CB('Retirer','Remove')}</button></div></li>`).join('') + '</ul>'
+    : `<p class="muted">${CB('Rien pour l’instant. Après un scan, touchez « J’ai mangé ça », ou écrivez ici.','Nothing yet. After a scan, tap “I ate this”, or type here.')}</p>`;
+  h += `<div class="row"><input type="text" id="cb-repas" placeholder="${CB('Ex. : riz, poulet, courgettes','E.g. rice, chicken, courgettes')}"><button class="btn alt" data-cb="ajout" style="width:auto;padding:0 18px;margin:0">${CB('Ajouter','Add')}</button></div>
+  <h3>${CB('Comment je me sens','How I feel')}</h3>` + SENS.map(([k, l]) => `<div style="margin:6px 0"><b style="font-size:14px">${esc(CB(l[0], l[1]))}</b><div style="display:flex;gap:4px;margin-top:4px">${NIV.map((n, v) => `<button class="chip${(j.sens[k] | 0) === v && j.sens[k] != null ? ' on' : ''}" data-cbs="${k}" data-v="${v}" style="flex:1;${(j.sens[k] | 0) === v && j.sens[k] != null ? 'background:var(--deep);color:#fff' : ''}">${esc(CB(n[0], n[1]))}</button>`).join('')}</div></div>`).join('') + `
+  <h3>${CB('Ma note du jour','My note for the day')}</h3><textarea id="cb-note" placeholder="${CB('Sensations, sommeil, stress, cycle, médicaments pris…','How you feel, sleep, stress, cycle, medication taken…')}">${esc(j.note || '')}</textarea>
+  <button class="btn" data-cb="note">${CB('Enregistrer ma note','Save my note')}</button>
+  <h3>${CB('Mes statistiques','My statistics')}</h3>`;
+  if (st.diff < 2) h += `<p class="muted">${CB('Les statistiques apparaissent dès deux journées difficiles notées (gêne moyenne ou forte).','Statistics appear after two difficult days are noted (moderate or strong discomfort).')}</p>`;
+  else h += (st.lignes.length ? '<ul class="xlist">' + st.lignes.map(x => `<li style="display:block"><b>${esc(x.n)}</b> : ${CB(`présent dans ${x.d} de vos ${x.nd} journées difficiles (le jour même ou la veille), et dans ${x.a} de vos ${x.na} autres journées notées.`, `present on ${x.d} of your ${x.nd} difficult days (same day or day before), and on ${x.a} of your ${x.na} other noted days.`)}</li>`).join('') + '</ul>'
+    : `<p class="muted">${CB('Aucun aliment ne revient pour l’instant dans plusieurs journées difficiles.','No food appears yet across several difficult days.')}</p>`)
+    + `<div class="nuance">${CB('Ce sont des chiffres, pas une conclusion : un aliment présent un jour difficile n’en est pas forcément la cause. À vous d’en tirer vos décisions, et d’en parler à votre médecin si vous le souhaitez.','These are figures, not a conclusion: a food present on a difficult day is not necessarily the cause. The decisions are yours, and you can discuss them with your doctor.')}</div>`;
+  h += `<h3>${CB('Garder et partager','Keep and share')}</h3>
+  <button class="btn alt" data-cb="imprimer">${CB('Récapitulatif à imprimer (pour mon médecin)','Printable summary (for my doctor)')}</button>
+  <button class="btn alt" data-cb="sauver">${CB('Sauvegarder mon carnet (fichier)','Back up my journal (file)')}</button>
+  <label class="btn alt" style="display:block;text-align:center;cursor:pointer">${CB('Restaurer une sauvegarde','Restore a backup')}<input type="file" id="cb-restaurer" accept="application/json" hidden></label>
+  <p class="source">${CB('Votre carnet reste uniquement sur ce téléphone. Pensez à le sauvegarder de temps en temps.','Your journal stays only on this phone. Remember to back it up from time to time.')}</p>`;
+  window._cbJour = d;
+  $('#result-body').innerHTML = h; $('#result').hidden = false; document.body.classList.add('sheet-open');
+}
+function carnetImprimer(){
+  const c = carnet(), jours = joursListe(30).filter(d => c[d] && (c[d].repas.length || Object.keys(c[d].sens || {}).length || c[d].note)), st = carnetStats();
+  const lignes = jours.map(d => `<tr><td>${d}</td><td>${esc(c[d].repas.map(r => r.t + (r.q ? ' (' + r.q + ')' : '')).join(', '))}</td><td>${esc(SENS.filter(([k]) => c[d].sens[k] != null).map(([k, l]) => CB(l[0], l[1]) + ' : ' + CB(NIV[c[d].sens[k]][0], NIV[c[d].sens[k]][1])).join(', '))}</td><td>${esc(c[d].note || '')}</td></tr>`).join('');
+  const w = window.open('', '_blank'); if (!w) return;
+  w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${CB('Carnet de bien-être','Wellbeing journal')}</title><style>body{font:13px system-ui,sans-serif;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;vertical-align:top;text-align:left}th{background:#eee}</style></head><body>
+  <h1>${CB('Carnet de bien-être','Wellbeing journal')} · ${esc(me().name || '')}</h1><p>${CB('30 derniers jours, noté par la personne elle-même dans l’appli Juste une Assiette. Document personnel, sans valeur de diagnostic.','Last 30 days, noted by the person in the Juste une Assiette app. Personal document, not a diagnosis.')}</p>
+  <table><tr><th>${CB('Date','Date')}</th><th>${CB('Repas','Meals')}</th><th>${CB('Gênes notées','Discomfort noted')}</th><th>${CB('Note','Note')}</th></tr>${lignes}</table>
+  ${st.lignes.length ? `<h2>${CB('Aliments présents lors des journées difficiles','Foods present on difficult days')}</h2><ul>${st.lignes.map(x => `<li>${esc(x.n)} : ${x.d}/${x.nd} ${CB('journées difficiles','difficult days')} · ${x.a}/${x.na} ${CB('autres journées','other days')}</li>`).join('')}</ul>` : ''}
+  <script>window.print()<\/script></body></html>`);
+  w.document.close();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-cb], [data-cbs], [data-cbj], [data-cbdel]'); if (!b) return;
+  const c = carnet(), d = window._cbJour || today(), j = jourDe(c, d);
+  if (b.dataset.cbj){ return carnetFiche(b.dataset.cbj); }
+  if (b.dataset.cbs){ j.sens[b.dataset.cbs] = +b.dataset.v; carnetSave(c); track('carnet-sens'); return carnetFiche(d); }
+  if (b.dataset.cbdel != null){ j.repas.splice(+b.dataset.cbdel, 1); carnetSave(c); return carnetFiche(d); }
+  const k = b.dataset.cb;
+  if (k === 'ajout'){ const v = $('#cb-repas').value.trim(); if (!v) return; v.split(/,|;|\n/).map(s => s.trim()).filter(Boolean).forEach(t => j.repas.push({t, at: Date.now(), q: ''})); carnetSave(c); return carnetFiche(d); }
+  if (k === 'note'){ j.note = $('#cb-note').value.trim(); carnetSave(c); b.textContent = CB('Note enregistrée ✓','Note saved ✓'); return; }
+  if (k === 'imprimer') return carnetImprimer();
+  if (k === 'sauver'){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({app: 'juste-une-assiette', v: 1, carnet: c}, null, 1)], {type: 'application/json'})); a.download = 'carnet-bien-etre-' + today() + '.json'; a.click(); track('carnet-sauvegarde'); }
+});
+document.addEventListener('change', e => {
+  if (e.target.dataset && e.target.dataset.cbq != null){ const c = carnet(), d = window._cbJour || today(); jourDe(c, d).repas[+e.target.dataset.cbq].q = e.target.value; carnetSave(c); }
+  if (e.target.id === 'cb-restaurer' && e.target.files[0]){
+    e.target.files[0].text().then(t => { try { const o = JSON.parse(t); if (o && o.carnet){ const c = carnet(); Object.assign(c, o.carnet); carnetSave(c); carnetFiche(); } } catch(err){} });
+  }
+});
 
 function start(){
   $('#welcome').hidden = true;

@@ -3,7 +3,7 @@
    - Scripts versionnés : copie du téléphone d'abord ; une nouvelle version arrive avec un nouveau numéro.
    - Outils de lecture (photo, code-barres) et polices : gardés après le premier téléchargement.
    - Bases de produits en ligne : jamais gardées ici (l'appli garde elle-même les produits déjà scannés). */
-const VERSION = 'assiette-2026-11-30-j';
+const VERSION = 'assiette-2026-11-30-l';
 const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'i18n.js', 'extension.js', 'mode.js', 'logo.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'icon.svg', 'manifest.webmanifest'];
 const TOOLS = ['cdn.jsdelivr.net', 'unpkg.com', 'tessdata.projectnaptha.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 const DATA = ['openfoodfacts.org', 'openbeautyfacts.org', 'openproductsfacts.org', 'openpetfoodfacts.org'];
