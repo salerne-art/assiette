@@ -587,10 +587,10 @@ if (info) info.insertAdjacentHTML('beforebegin', `<h3>${L('Notre charte','Our ch
 
 
 /* ---------- Mentions légales, confidentialité, responsabilité ---------- */
-const EDITEUR = {nom: 'Johanne Salerne', structure: 'coopérative d’activité et d’emploi Odacio', adresse: '', siret: '', email: 'justeuneassiette@gmail.com'};
+const EDITEUR = {nom: 'Johanne Salerne', structure: '', adresse: 'Atelier d’Art, 192 avenue Carnot, 17000 La Rochelle', siret: '', email: 'justeuneassiette@gmail.com'};
 if (info) info.insertAdjacentHTML('afterend', `<h3 id="mentions">${L('Mentions légales et confidentialité','Legal notice and privacy')}</h3>
 <div class="soft" style="font-size:15px">
-<p><b>${L('Éditrice et directrice de la publication','Publisher')}</b> : ${esc(EDITEUR.nom)}, ${L('entrepreneure au sein de la ','entrepreneur within the ')}${esc(EDITEUR.structure)}${EDITEUR.adresse ? ', ' + esc(EDITEUR.adresse) : ''}${EDITEUR.siret ? ', SIRET ' + esc(EDITEUR.siret) : ''}. ${L('Contact','Contact')} : ${esc(EDITEUR.email)}.</p>
+<p><b>${L('Éditrice et directrice de la publication','Publisher')}</b> : ${esc(EDITEUR.nom)}${EDITEUR.structure ? ', ' + L('entrepreneure au sein de la ','entrepreneur within the ') + esc(EDITEUR.structure) : ''}${EDITEUR.adresse ? ', ' + esc(EDITEUR.adresse) : ''}${EDITEUR.siret ? ', SIRET ' + esc(EDITEUR.siret) : ''}. ${L('Contact','Contact')} : ${esc(EDITEUR.email)}.</p>
 <p><b>${L('Hébergement','Hosting')}</b> : GitHub Pages, GitHub Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, ${L('États-Unis','USA')}.</p>
 <p><b>${L('Vos données','Your data')}</b> : ${L("aucun compte, aucune publicité, aucun cookie. Ce que vous saisissez (profils, listes, journée, cycle, goûts) reste uniquement dans le navigateur de votre téléphone et n'est jamais envoyé à l'éditrice. Une liste partagée voyage seulement dans le lien que vous choisissez d'envoyer.","no account, no ads, no cookies. What you enter (profiles, lists, day, cycle, tastes) stays only in your phone's browser and is never sent to the publisher. A shared list travels only inside the link you choose to send.")}</p>
 <p><b>${L('Position','Location')}</b> : ${L("utilisée seulement quand vous touchez « Où le trouver ? » ou « Magasins autour de moi », pour chercher les magasins proches auprès d'OpenStreetMap. Elle n'est jamais enregistrée ni envoyée à l'éditrice.",'used only when you tap “Where to find it?” or “Shops around me”, to look up nearby shops from OpenStreetMap. It is never stored or sent to the publisher.')}</p>

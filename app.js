@@ -1850,7 +1850,9 @@ const HICON = {
   lexique: '<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   recettes: '<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 4c0 2 2 2 2 4M14 4c0 2 2 2 2 4"/>',
-  courses: '<path d="M4 8h16l-2 11H6z"/><path d="M9 12l2 2 4-4"/>'
+  courses: '<path d="M4 8h16l-2 11H6z"/><path d="M9 12l2 2 4-4"/>',
+  contact: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  mentions: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>'
 };
 const tile = (k, t, s) => `<button class="hubtile" data-hub="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${HICON[k]}</svg><b>${t}</b><small>${s}</small></button>`;
 
@@ -1881,6 +1883,10 @@ function renderHub(){
   const m = me(), ing = window.EXT && EXT.dayIngredient ? EXT.dayIngredient() : null;
   box.innerHTML = `<h2>${HL('Menu','Menu')}</h2><p class="lead">${HL('Toutes les fonctions de l’appli, au même endroit.','All the app’s features, in one place.')}</p>
   <button class="hubtile" data-hub="voix" style="width:100%;min-height:72px;flex-direction:row;align-items:center;gap:14px;margin:6px 0 4px;${store.get('opt_voice', false) ? 'border-color:var(--deep);background:var(--band)' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span><b>${HL('Lecture vocale des résultats','Results read aloud')} : ${store.get('opt_voice', false) ? HL('activée','on') : HL('désactivée','off')}</b><small>${HL('Pour les personnes malvoyantes : chaque résultat est lu à voix haute dès qu’il s’affiche.','For visually impaired people: each result is read aloud as soon as it appears.')}</small></span></button>
+  <div class="hubgrid" style="margin-top:10px">
+    ${tile('contact', HL('Nous contacter','Contact us'), HL('Une question, un avis, une idée','A question, feedback, an idea'))}
+    ${tile('mentions', HL('Mentions légales','Legal notice'), HL('Éditrice, données, confidentialité','Publisher, data, privacy'))}
+  </div>
   <h3>${HL('Moi','Me')}</h3><div class="hubgrid">
     ${tile('profil', HL('Mon profil','My profile'), esc(m.profiles.map(p => PROFILES[p].n).join(', ') || HL('Sans contrainte','No restrictions')))}
     ${tile('allergies', HL('Mes allergies','My allergies'), esc((m.allergies || []).length && window.EXT ? m.allergies.map(EXT.alLabel).join(', ') : HL('Arachide, lait, nickel, poussière…','Peanut, milk, nickel, dust…')))}
@@ -1925,6 +1931,8 @@ document.addEventListener('click', e => {
   if (k === 'table') return goTo('table');
   if (k === 'panier') return goTo('table', '#panier');
   if (k === 'courses') return renderRecipeLists();
+  if (k === 'contact'){ location.href = 'mailto:' + (window.CONTACT_EMAIL || 'justeuneassiette@gmail.com') + '?subject=' + encodeURIComponent(HL('Contact Juste une Assiette','Contact Juste une Assiette')); return; }
+  if (k === 'mentions') return goTo('info', '#mentions');
   if (k === 'partage') return goTo('table', '#partage');
   if (k === 'voyage') return goTo('table', '#voyage');
   if (k === 'carte') return showShops('');
