@@ -216,6 +216,7 @@ const PROF_EN = {
   enfant: ["Early childhood","French public health guidance by age, new foods spotted in baby jars, and a log of reactions (colic, rashes…)."],
   enceinte: ["Pregnant","Note what your doctor or midwife told you to avoid: the app spots it in food, dishes and skincare."],
   traitement: ["Ongoing treatment","Note the foods your doctor or pharmacist told you to avoid with your treatment: the app spots them in food, dishes and recipes."],
+  complements: ["My food supplements","Note the supplements you take: the app flags a build-up when a product already contains them (caffeine, vitamin D, iron…)."],
   premeno: ["Perimenopause, menopause","Note what your doctor advised, or what you noticed yourself: the app spots it for you."],
   ceto: ["Ketogenic","Carbohydrates per 100 g."],
   healthy: ["Healthy body","Calories, sugars, fat and fibre, simply to know. No targets, no pressure."],

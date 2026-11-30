@@ -296,6 +296,25 @@ const RESTR = {
     ['alcool', RQ('Alcool','Alcohol'), ['alcool','vin','biere','rhum','cognac','champagne','vodka','whisky','liqueur','cidre','alcohol','wine','beer']],
     ['millepertuis', RQ('Millepertuis','St John’s wort'), ['millepertuis','hypericum','st john s wort']]
   ],
+  complements: [
+    ['cafeine', RQ('Caféine, guarana','Caffeine, guarana'), ['cafeine','caffeine','guarana','extrait de cafe vert','mate','kola','cola']],
+    ['vitd', RQ('Vitamine D','Vitamin D'), ['vitamine d','vitamine d3','cholecalciferol','vitamin d','vitamin d3']],
+    ['vita', RQ('Vitamine A','Vitamin A'), ['vitamine a','retinol','acetate de retinyle','palmitate de retinyle','vitamin a']],
+    ['fer', RQ('Fer','Iron'), ['fer','fumarate ferreux','sulfate ferreux','gluconate ferreux','bisglycinate de fer','iron']],
+    ['magnesium', RQ('Magnésium','Magnesium'), ['magnesium']],
+    ['zinc', RQ('Zinc','Zinc'), ['zinc']],
+    ['vitc', RQ('Vitamine C','Vitamin C'), ['vitamine c','vitamin c']],
+    ['b6', RQ('Vitamine B6','Vitamin B6'), ['vitamine b6','pyridoxine','vitamin b6']],
+    ['iode', RQ('Iode','Iodine'), ['iode','iodure de potassium','iodate de potassium','iodine']],
+    ['calcium', RQ('Calcium','Calcium'), ['carbonate de calcium','citrate de calcium','enrichi en calcium','calcium carbonate']],
+    ['omega3', RQ('Oméga-3, huile de poisson','Omega-3, fish oil'), ['omega 3','huile de poisson','epa','dha','fish oil']],
+    ['collagene', RQ('Collagène','Collagen'), ['collagene','peptides de collagene','collagen']],
+    ['proteines', RQ('Protéines en poudre','Protein powder'), ['proteine de lactoserum','proteines de lactoserum','whey','isolat de proteine','proteine de pois','caseine micellaire']],
+    ['creatine', RQ('Créatine','Creatine'), ['creatine']],
+    ['melatonine', RQ('Mélatonine','Melatonin'), ['melatonine','melatonin']],
+    ['rizrouge', RQ('Levure de riz rouge','Red yeast rice'), ['levure de riz rouge','monacoline','red yeast rice']],
+    ['curcuma', RQ('Curcuma, curcumine','Turmeric, curcumin'), ['curcumine','extrait de curcuma','curcumin']]
+  ],
   premeno: [
     ['alcool', RQ('Alcool','Alcohol'), ['alcool','vin','biere','rhum','cognac','champagne','vodka','whisky','liqueur','cidre','alcohol','wine','beer']],
     ['cafeine', RQ('Caféine','Caffeine'), ['cafe','cafeine','the noir','the vert','cola','boisson energisante','guarana','coffee','caffeine','energy drink']],
@@ -314,11 +333,11 @@ function restrCheck(p, k, text){
   });
   return out;
 }
-const RWHO = {enceinte: RQ('Grossesse','Pregnancy'), premeno: RQ('Préménopause','Perimenopause'), traitement: RQ('Traitement en cours','Ongoing treatment')};
+const RWHO = {enceinte: RQ('Grossesse','Pregnancy'), premeno: RQ('Préménopause','Perimenopause'), traitement: RQ('Traitement en cours','Ongoing treatment'), complements: RQ('Cumul avec mes compléments','Build-up with my supplements')};
 function restrBox(text){
   const rows = [];
   (people || []).forEach(p => hasRestr(p).forEach(k => { const h = restrCheck(p, k, text); if (h.length) rows.push({p, k, h}); }));
-  return rows.map(({p, k, h}) => `<div class="${k === 'enceinte' || k === 'traitement' ? 'algbox' : 'algcross'}"><b>${esc(RWHO[k])}${people.length > 1 ? ' · ' + esc(p.name) : ''}</b>${RQ('Contient ce que vous avez noté : ','Contains what you noted: ')}${esc(h.join(' ; '))}<small>${RQ('D’après vos propres consignes. En cas de doute, demandez à votre médecin ou à votre sage-femme.','Based on your own instructions. If in doubt, ask your doctor or midwife.')}</small></div>`).join('');
+  return rows.map(({p, k, h}) => k === 'complements' ? `<div class="algcross"><b>${esc(RWHO[k])}${people.length > 1 ? ' · ' + esc(p.name) : ''}</b>${RQ('Ce produit contient aussi : ','This product also contains: ')}${esc(h.join(' ; '))}${RQ(', que vous prenez déjà en complément.',', which you already take as a supplement.')}<small>${RQ('Additionner les sources peut dépasser les apports conseillés. En cas de doute, demandez à votre pharmacien.','Adding sources together can exceed recommended intakes. If in doubt, ask your pharmacist.')}</small></div>` : `<div class="${k === 'enceinte' || k === 'traitement' ? 'algbox' : 'algcross'}"><b>${esc(RWHO[k])}${people.length > 1 ? ' · ' + esc(p.name) : ''}</b>${RQ('Contient ce que vous avez noté : ','Contains what you noted: ')}${esc(h.join(' ; '))}<small>${RQ('D’après vos propres consignes. En cas de doute, demandez à votre médecin ou à votre sage-femme.','Based on your own instructions. If in doubt, ask your doctor or midwife.')}</small></div>`).join('');
 }
 window.restrBox = restrBox;
 window.restrHits = text => (people || []).flatMap(p => hasRestr(p).filter(k => k === 'enceinte' || k === 'traitement').flatMap(k => restrCheck(p, k, text)));
@@ -328,7 +347,7 @@ function restrEditor(id, k){
   const on = v => list.some(x => x.t === 'id' && x.v === v), free = list.filter(x => x.t !== 'id').map(x => x.v);
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   $('#result-body').innerHTML = `<h2>${esc(PROFILES[k].n)}${people.length > 1 ? ' · ' + esc(p.name) : ''}</h2>
-    <p class="lead">${k === 'traitement' ? RQ('Cochez ou écrivez les aliments que votre médecin ou votre pharmacien vous a demandé d’éviter avec votre traitement. L’appli ne fait aucun lien entre un médicament et un aliment : elle repère seulement ce que vous notez, dans les aliments, les plats et les recettes.','Tick or write the foods your doctor or pharmacist told you to avoid with your treatment. The app never links a medicine to a food: it only spots what you note, in food, dishes and recipes.') : k === 'enceinte' ? RQ('Cochez ou écrivez ce que votre médecin ou votre sage-femme vous a indiqué d’éviter. L’appli ne décide rien : elle le repère pour vous dans les aliments, les plats et les soins.','Tick or write what your doctor or midwife told you to avoid. The app decides nothing: it spots it for you in food, dishes and skincare.') : RQ('Cochez ou écrivez ce que votre médecin vous a conseillé de limiter, ou ce que vous avez observé vous-même. L’appli ne décide rien : elle le repère pour vous.','Tick or write what your doctor advised you to limit, or what you noticed yourself. The app decides nothing: it spots it for you.')}</p>
+    <p class="lead">${k === 'complements' ? RQ('Cochez ou écrivez les compléments que vous prenez. Quand un aliment, une boisson ou une poudre en contient déjà, l’appli vous signale le cumul. Elle ne juge pas vos compléments et n’en conseille aucun : votre pharmacien reste la bonne personne pour vérifier un mélange.','Tick or write the supplements you take. When a food, drink or powder already contains them, the app flags the build-up. It does not judge your supplements or recommend any: your pharmacist is the right person to check a combination.') : k === 'traitement' ? RQ('Cochez ou écrivez les aliments que votre médecin ou votre pharmacien vous a demandé d’éviter avec votre traitement. L’appli ne fait aucun lien entre un médicament et un aliment : elle repère seulement ce que vous notez, dans les aliments, les plats et les recettes.','Tick or write the foods your doctor or pharmacist told you to avoid with your treatment. The app never links a medicine to a food: it only spots what you note, in food, dishes and recipes.') : k === 'enceinte' ? RQ('Cochez ou écrivez ce que votre médecin ou votre sage-femme vous a indiqué d’éviter. L’appli ne décide rien : elle le repère pour vous dans les aliments, les plats et les soins.','Tick or write what your doctor or midwife told you to avoid. The app decides nothing: it spots it for you in food, dishes and skincare.') : RQ('Cochez ou écrivez ce que votre médecin vous a conseillé de limiter, ou ce que vous avez observé vous-même. L’appli ne décide rien : elle le repère pour vous.','Tick or write what your doctor advised you to limit, or what you noticed yourself. The app decides nothing: it spots it for you.')}</p>
     ${k === 'premeno' ? `<div class="soft"><b>${RQ('Ce qui soutient cette période','What supports this stage')}</b><p style="margin:4px 0 0">${RQ('D’après sante.fr : assez de calcium et de vitamine D pour les os (laitages, sardines, maquereau, œufs, eaux minérales riches en calcium), assez de protéines pour les muscles (œufs, poissons, légumineuses), des légumes, des fruits, des céréales complètes ; moins d’ultra-transformé, d’alcool, et pas de caféine le soir. L’appli vous signale ces apports dans vos scans.','According to French public health guidance: enough calcium and vitamin D for the bones (dairy, sardines, mackerel, eggs, calcium-rich mineral water), enough protein for the muscles (eggs, fish, pulses), vegetables, fruit, wholegrains; less ultra-processed food and alcohol, and no caffeine in the evening. The app shows these in your scans.')}</p></div><h3>${RQ('À repérer pour vous','To spot for you')}</h3>` : ''}
     <div class="algchips">${RESTR[k].map(r => `<button class="chip alg${on(r[0]) ? ' on' : ''}" data-rs="${r[0]}" aria-pressed="${on(r[0])}">${esc(r[1])}</button>`).join('')}</div>
     <h3>${RQ('Autre chose ? Écrivez-le','Anything else? Write it')}</h3>
@@ -2280,9 +2299,9 @@ function carnetFiche(d){
   <h3>${CB('Ce que j’ai mangé','What I ate')}</h3>`;
   h += j.repas.length ? '<ul class="table-list">' + j.repas.map((r, i) => `<li style="display:block"><b>${esc(r.t)}</b><div style="display:flex;gap:8px;margin-top:4px"><select data-cbq="${i}" aria-label="${CB('Quantité','Quantity')}">${QTE.map(([v, l]) => `<option value="${v}"${r.q === v ? ' selected' : ''}>${esc(Array.isArray(l) ? CB(l[0], l[1]) : l)}</option>`).join('')}</select><button class="link" data-cbdel="${i}">${CB('Retirer','Remove')}</button></div></li>`).join('') + '</ul>'
     : `<p class="muted">${CB('Rien pour l’instant. Après un scan, touchez « J’ai mangé ça », ou écrivez ici.','Nothing yet. After a scan, tap “I ate this”, or type here.')}</p>`;
-  h += `<div class="row"><input type="text" id="cb-repas" placeholder="${CB('Ex. : riz, poulet, courgettes','E.g. rice, chicken, courgettes')}"><button class="btn alt" data-cb="ajout" style="width:auto;padding:0 18px;margin:0">${CB('Ajouter','Add')}</button></div>
+  h += `<div class="row"><input type="text" id="cb-repas" placeholder="${CB('Ex. : riz, poulet, courgettes','E.g. rice, chicken, courgettes')}"><button type="button" class="chip" data-dicte="cb-repas" aria-label="${CB('Dicter','Dictate')}" style="width:auto;padding:0 12px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="btn alt" data-cb="ajout" style="width:auto;padding:0 18px;margin:0">${CB('Ajouter','Add')}</button></div>
   <h3>${CB('Comment je me sens','How I feel')}</h3>` + SENS.map(([k, l]) => `<div style="margin:6px 0"><b style="font-size:14px">${esc(CB(l[0], l[1]))}</b><div style="display:flex;gap:4px;margin-top:4px">${NIV.map((n, v) => `<button class="chip${(j.sens[k] | 0) === v && j.sens[k] != null ? ' on' : ''}" data-cbs="${k}" data-v="${v}" style="flex:1;${(j.sens[k] | 0) === v && j.sens[k] != null ? 'background:var(--deep);color:#fff' : ''}">${esc(CB(n[0], n[1]))}</button>`).join('')}</div></div>`).join('') + `
-  <h3>${CB('Ma note du jour','My note for the day')}</h3><textarea id="cb-note" placeholder="${CB('Sensations, sommeil, stress, cycle, médicaments pris…','How you feel, sleep, stress, cycle, medication taken…')}">${esc(j.note || '')}</textarea>
+  <h3>${CB('Ma note du jour','My note for the day')}</h3><button type="button" class="btn alt" data-dicte="cb-note" style="display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>${CB('Dicter ma note','Dictate my note')}</span></button><p class="muted" id="cb-dicte-info" style="font-size:14px;margin:4px 0">${CB('Votre voix s’écrit dans la case : relisez, corrigez si besoin, puis enregistrez.','Your voice is written into the box: read it, correct it if needed, then save.')}</p><textarea id="cb-note" placeholder="${CB('Sensations, sommeil, stress, cycle, médicaments pris…','How you feel, sleep, stress, cycle, medication taken…')}">${esc(j.note || '')}</textarea>
   <button class="btn" data-cb="note">${CB('Enregistrer ma note','Save my note')}</button>
   <h3>${CB('Mes statistiques','My statistics')}</h3>`;
   if (st.diff < 2) h += `<p class="muted">${CB('Les statistiques apparaissent dès deux journées difficiles notées (gêne moyenne ou forte).','Statistics appear after two difficult days are noted (moderate or strong discomfort).')}</p>`;
@@ -2299,6 +2318,38 @@ function carnetFiche(d){
   window._cbJour = d;
   $('#result-body').innerHTML = h; $('#result').hidden = false; document.body.classList.add('sheet-open');
 }
+
+/* ---------- Dictée dans le carnet : la voix s'écrit dans la case, la personne relit et corrige avant d'enregistrer.
+   Pensé pour les personnes à mobilité réduite ou fatiguées. Sans reconnaissance vocale (iPhone installé), le micro du clavier prend le relais. ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-dicte]'); if (!b) return;
+  const champ = document.getElementById(b.dataset.dicte), info = $('#cb-dicte-info'); if (!champ) return;
+  const EN = LANG === 'en', dire = t => { if (info) info.textContent = t; };
+  const clavier = raison => { b.classList.remove('on'); champ.focus(); dire((raison ? raison + ' ' : '') + (EN ? 'Tap the microphone on your keyboard to dictate.' : 'Touchez le micro de votre clavier pour dicter.')); };
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return clavier('');
+  if (b._r){ try { b._r.stop(); } catch(err){} return; }
+  let r; try { r = new SR(); } catch(err){ return clavier(''); }
+  r.lang = EN ? 'en-GB' : 'fr-FR'; r.interimResults = true; r.continuous = true;
+  const sep = champ.tagName === 'TEXTAREA' ? ' ' : ', ', avant = champ.value.trim();
+  let fini = '', demarre = false;
+  b._r = r; b.classList.add('on'); dire(EN ? '● Listening… speak, then tap the microphone again to stop.' : '● Je vous écoute… parlez, puis touchez à nouveau le micro pour arrêter.');
+  r.onstart = () => { demarre = true; };
+  r.onresult = ev => {
+    let prov = '';
+    for (let i = ev.resultIndex; i < ev.results.length; i++){ const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fini += (fini ? ' ' : '') + t.trim(); else prov += t; }
+    const tout = (fini + (prov ? ' ' + prov : '')).trim();
+    champ.value = avant ? avant + (tout ? sep + tout : '') : tout;
+  };
+  r.onerror = ev => {
+    const er = ev && ev.error;
+    if (er === 'not-allowed' || er === 'service-not-allowed') return clavier(EN ? 'The microphone is not allowed here.' : 'Le micro n’est pas autorisé ici.');
+    if (er === 'no-speech') return dire(EN ? 'I heard nothing. Tap the microphone and speak.' : 'Je n’ai rien entendu. Touchez le micro et parlez.');
+  };
+  r.onend = () => { b._r = null; b.classList.remove('on'); if (demarre) dire(EN ? 'Read what was written, correct it if needed, then save.' : 'Relisez ce qui est écrit, corrigez si besoin, puis enregistrez.'); track('carnet-dictee'); };
+  try { r.start(); } catch(err){ b._r = null; return clavier(''); }
+  setTimeout(() => { if (!demarre){ try { r.abort(); } catch(err){} b._r = null; clavier(EN ? 'Voice recognition did not start.' : 'La reconnaissance vocale n’a pas démarré.'); } }, 2500);
+});
 function carnetImprimer(){
   const c = carnet(), jours = joursListe(30).filter(d => c[d] && (c[d].repas.length || Object.keys(c[d].sens || {}).length || c[d].note)), st = carnetStats();
   const lignes = jours.map(d => `<tr><td>${d}</td><td>${esc(c[d].repas.map(r => r.t + (r.q ? ' (' + r.q + ')' : '')).join(', '))}</td><td>${esc(SENS.filter(([k]) => c[d].sens[k] != null).map(([k, l]) => CB(l[0], l[1]) + ' : ' + CB(NIV[c[d].sens[k]][0], NIV[c[d].sens[k]][1])).join(', '))}</td><td>${esc(c[d].note || '')}</td></tr>`).join('');
