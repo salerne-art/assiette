@@ -2139,7 +2139,7 @@ const MEMBRE = {
     let h = `<h2>${MBL('Mon statut','My status')}</h2><div class="soft"><p style="margin:0"><b>${esc(this.libelle())}</b></p></div>`;
     if (!ABONNEMENT.actif) h += `<p class="muted" style="font-size:14px">${MBL('Pendant la phase de test, toutes les fonctions sont ouvertes à tous.','During the test phase, every feature is open to everyone.')}</p>`;
     h += `<h3>${MBL('Ce qui reste gratuit, à vie','What stays free, for life')}</h3><p>${MBL('Le scan des aliments, les profils liés à une maladie ou une allergie, l’alerte de vos allergies dans tous les univers.','Food scanning, profiles linked to an illness or allergy, allergy alerts in every universe.')}</p>
-      <h3>${MBL('Membre','Member')} · ${ABONNEMENT.prixMembre}</h3><p>${MBL('Le détail complet dans les univers Corps, Maison, Mode et Animaux, le carnet de bien-être, et l’idée du mois sur le site de recettes. Achat ponctuel, sans renouvellement automatique.','Full detail in the Body, Home, Fashion and Pets universes, the wellbeing journal, and the idea of the month on the recipe site. One-off purchase, no automatic renewal.')}</p>`;
+      <h3>${MBL('Membre','Member')} · ${ABONNEMENT.prixMembre}</h3><p>${MBL('Le détail complet dans les univers Corps, Maison, Mode et Animaux, le carnet de bien-être avec la météo de vos journées, et l’idée du mois sur le site de recettes. Achat ponctuel, sans renouvellement automatique.','Full detail in the Body, Home, Fashion and Pets universes, the wellbeing journal, and the idea of the month on the recipe site. One-off purchase, no automatic renewal.')}</p>`;
     if (ABONNEMENT.montrerTotal) h += `<h3>${MBL('Accès total','Full access')}</h3><p>${MBL('Tout l’accès Membre, plus les analyses par photo d’un plat ou d’un menu.','Everything in Member, plus photo analysis of a dish or a menu.')}</p>`;
     if (n === 'gratuit') h += `<h3>${MBL('Pour découvrir','To try it out')}</h3><p>${MBL('Quelques analyses détaillées sont offertes pour découvrir : ','A few detailed analyses are offered to try: ')}${['c','m','v'].map(u => esc(MBL(UNOMS[u][0], UNOMS[u][1])) + ' ' + this.restant(u) + '/' + ABONNEMENT.essai[u]).join(' · ')}.</p>`;
     h += `<a class="btn alt" href="${ABONNEMENT.lienOffres}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${MBL('Devenir Membre','Become a Member')}</a>
@@ -2221,7 +2221,7 @@ function carnetFiche(d){
   let h = `<h2>${CB('Mon carnet de bien-être','My wellbeing journal')}</h2>
   <p class="muted" style="font-size:14px">${CB('30 derniers jours : la couleur montre la plus forte gêne notée. Touchez un jour pour l’ouvrir.','Last 30 days: the colour shows the strongest discomfort noted. Tap a day to open it.')}</p>
   <div style="display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:6px 0 14px">${cal}</div>
-  <h3 style="text-transform:capitalize">${esc(dt)}</h3>
+  <h3 style="text-transform:capitalize">${esc(dt)}</h3>${typeof meteoLigne === 'function' ? meteoLigne(d) : ''}
   <h3>${CB('Ce que j’ai mangé','What I ate')}</h3>`;
   h += j.repas.length ? '<ul class="table-list">' + j.repas.map((r, i) => `<li style="display:block"><b>${esc(r.t)}</b><div style="display:flex;gap:8px;margin-top:4px"><select data-cbq="${i}" aria-label="${CB('Quantité','Quantity')}">${QTE.map(([v, l]) => `<option value="${v}"${r.q === v ? ' selected' : ''}>${esc(Array.isArray(l) ? CB(l[0], l[1]) : l)}</option>`).join('')}</select><button class="link" data-cbdel="${i}">${CB('Retirer','Remove')}</button></div></li>`).join('') + '</ul>'
     : `<p class="muted">${CB('Rien pour l’instant. Après un scan, touchez « J’ai mangé ça », ou écrivez ici.','Nothing yet. After a scan, tap “I ate this”, or type here.')}</p>`;
@@ -2234,6 +2234,8 @@ function carnetFiche(d){
   else h += (st.lignes.length ? '<ul class="xlist">' + st.lignes.map(x => `<li style="display:block"><b>${esc(x.n)}</b> : ${CB(`présent dans ${x.d} de vos ${x.nd} journées difficiles (le jour même ou la veille), et dans ${x.a} de vos ${x.na} autres journées notées.`, `present on ${x.d} of your ${x.nd} difficult days (same day or day before), and on ${x.a} of your ${x.na} other noted days.`)}</li>`).join('') + '</ul>'
     : `<p class="muted">${CB('Aucun aliment ne revient pour l’instant dans plusieurs journées difficiles.','No food appears yet across several difficult days.')}</p>`)
     + `<div class="nuance">${CB('Ce sont des chiffres, pas une conclusion : un aliment présent un jour difficile n’en est pas forcément la cause. À vous d’en tirer vos décisions, et d’en parler à votre médecin si vous le souhaitez.','These are figures, not a conclusion: a food present on a difficult day is not necessarily the cause. The decisions are yours, and you can discuss them with your doctor.')}</div>`;
+  if (st.diff >= 2 && typeof meteoStats === 'function'){ const ms = meteoStats(); if (ms.length) h += `<h3>${CB('Météo et journées difficiles','Weather and difficult days')}</h3><ul class="xlist">` + ms.map(x => `<li style="display:block"><b>${esc(x.l)}</b> : ${CB(`${x.d} de vos ${x.nd} journées difficiles, et ${x.a} de vos ${x.na} autres journées notées.`, `${x.d} of your ${x.nd} difficult days, and ${x.a} of your ${x.na} other noted days.`)}</li>`).join('') + '</ul>'; }
+  if (typeof meteoReglagesHTML === 'function') h += meteoReglagesHTML();
   h += `<h3>${CB('Garder et partager','Keep and share')}</h3>
   <button class="btn alt" data-cb="imprimer">${CB('Récapitulatif à imprimer (pour mon médecin)','Printable summary (for my doctor)')}</button>
   <button class="btn alt" data-cb="sauver">${CB('Sauvegarder mon carnet (fichier)','Back up my journal (file)')}</button>
@@ -2272,6 +2274,108 @@ document.addEventListener('change', e => {
   }
 });
 
+/* ---------- Météo du carnet (Membre) : Open-Meteo, gratuit, sans compte ----------
+   Seule la ville choisie (ses coordonnées) est envoyée au service météo. Aucune localisation du téléphone. */
+const MT = (f, e) => LANG === 'en' ? e : f;
+const meteoLieu = () => store.get('meteo_lieu', null);
+const meteoJours = () => store.get('meteo_jours', {});
+const POLLENS = [['grass_pollen', ['Graminées', 'Grass']], ['birch_pollen', ['Bouleau', 'Birch']], ['alder_pollen', ['Aulne', 'Alder']], ['olive_pollen', ['Olivier', 'Olive']], ['ragweed_pollen', ['Ambroisie', 'Ragweed']], ['mugwort_pollen', ['Armoise', 'Mugwort']]];
+async function meteoChercherVille(q){
+  const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=' + (LANG === 'en' ? 'en' : 'fr') + '&name=' + encodeURIComponent(q));
+  const j = await r.json(); return (j.results || []).map(x => ({n: x.name + (x.admin1 ? ', ' + x.admin1 : '') + (x.country_code ? ' (' + x.country_code + ')' : ''), lat: +x.latitude.toFixed(2), lon: +x.longitude.toFixed(2)}));
+}
+async function meteoMaj(force){
+  const L0 = meteoLieu(); if (!L0 || !(window.MEMBRE && MEMBRE.peut('membre'))) return;
+  if (!force && store.get('meteo_maj', '') === today()) return;
+  const base = `latitude=${L0.lat}&longitude=${L0.lon}&timezone=auto`, mj = meteoJours();
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?${base}&past_days=31&forecast_days=2&daily=temperature_2m_max,temperature_2m_min,precipitation_sum`);
+    const d = (await r.json()).daily; if (!d) return;
+    d.time.forEach((t, i) => { mj[t] = Object.assign(mj[t] || {}, {tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i], pluie: d.precipitation_sum[i]}); });
+  } catch(e){ return; }
+  try { /* pression et humidité moyennes : demande à part, pour ne pas tout perdre si elle échoue */
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?${base}&past_days=31&forecast_days=2&daily=pressure_msl_mean,relative_humidity_2m_mean`);
+    const d = (await r.json()).daily;
+    if (d && d.time) d.time.forEach((t, i) => { mj[t] = Object.assign(mj[t] || {}, {pres: d.pressure_msl_mean ? d.pressure_msl_mean[i] : null, hum: d.relative_humidity_2m_mean ? d.relative_humidity_2m_mean[i] : null}); });
+  } catch(e){}
+  try { /* pollens : Europe seulement, pendant la saison */
+    const r = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${base}&forecast_days=1&hourly=${POLLENS.map(p => p[0]).join(',')}`);
+    const h = (await r.json()).hourly;
+    if (h){ const p = {}; POLLENS.forEach(([k]) => { const v = (h[k] || []).filter(x => x != null); if (v.length) p[k] = Math.round(Math.max(...v)); }); mj[today()] = Object.assign(mj[today()] || {}, {pollen: p}); }
+  } catch(e){}
+  const garde = joursListe(120); Object.keys(mj).forEach(k => { if (!garde.includes(k) && k < today()) delete mj[k]; });
+  store.set('meteo_jours', mj); store.set('meteo_maj', today());
+}
+function meteoLigne(d){
+  const m = meteoJours()[d]; if (!m) return '';
+  const bits = [];
+  if (m.tmax != null) bits.push(`${Math.round(m.tmin)} / ${Math.round(m.tmax)} °C`);
+  if (m.pluie != null) bits.push(m.pluie >= 1 ? MT(`pluie ${m.pluie} mm`, `rain ${m.pluie} mm`) : MT('sec', 'dry'));
+  if (m.pres != null) bits.push(`${Math.round(m.pres)} hPa`);
+  if (m.hum != null) bits.push(MT(`humidité ${Math.round(m.hum)} %`, `humidity ${Math.round(m.hum)}%`));
+  const pol = m.pollen ? POLLENS.filter(([k]) => m.pollen[k] > 0).map(([k, l]) => MT(l[0], l[1]) + ' ' + m.pollen[k]) : [];
+  return `<p class="muted" style="font-size:14px;margin:4px 0">🌤 ${bits.join(' · ')}${pol.length ? '<br>' + MT('Pollens (grains/m³) : ', 'Pollen (grains/m³): ') + pol.join(', ') : ''}</p>`;
+}
+/* Repères météo d'une journée (mêmes seuils pour les statistiques et les rappels) */
+function meteoTraits(d){
+  const mj = meteoJours(), m = mj[d]; if (!m) return [];
+  const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 1); const v = mj[x.toISOString().slice(0, 10)];
+  const t = [];
+  if (m.tmax != null && m.tmax >= 30) t.push(['chaud', MT('forte chaleur (30 °C ou plus)', 'strong heat (30 °C or more)')]);
+  if (m.tmin != null && m.tmin <= 0) t.push(['froid', MT('gel (0 °C ou moins)', 'frost (0 °C or less)')]);
+  if (m.pluie != null && m.pluie >= 5) t.push(['pluie', MT('journée pluvieuse (5 mm ou plus)', 'rainy day (5 mm or more)')]);
+  if (m.pres != null && v && v.pres != null && v.pres - m.pres >= 8) t.push(['pression', MT('forte baisse de pression (8 hPa ou plus en un jour)', 'sharp pressure drop (8 hPa or more in a day)')]);
+  return t;
+}
+function meteoStats(){
+  const c = carnet(), notes = Object.keys(c).filter(d => Object.keys(c[d].sens || {}).length);
+  const diff = notes.filter(d => pire(c[d]) >= 2), autres = notes.filter(d => pire(c[d]) < 2);
+  const lab = {}, cd = {}, ca = {};
+  diff.forEach(d => meteoTraits(d).forEach(([k, l]) => { lab[k] = l; cd[k] = (cd[k] || 0) + 1; }));
+  autres.forEach(d => meteoTraits(d).forEach(([k, l]) => { lab[k] = l; ca[k] = (ca[k] || 0) + 1; }));
+  return Object.keys(cd).filter(k => cd[k] >= 2).map(k => ({l: lab[k], d: cd[k], nd: diff.length, a: ca[k] || 0, na: autres.length}));
+}
+/* Rappels doux à l'ouverture de l'appli (désactivables) */
+function meteoRappels(){
+  if (!(window.MEMBRE && MEMBRE.peut('membre')) || !meteoLieu() || store.get('meteo_rappels', true) === false) return;
+  const m = meteoJours()[today()]; if (!m || store.get('meteo_rappel_vu', '') === today()) return;
+  const msgs = [], seasonal = (me().profiles || []).includes('saisonnier');
+  meteoTraits(today()).forEach(([k]) => {
+    if (k === 'chaud') msgs.push(MT(`Il fera jusqu’à ${Math.round(m.tmax)} °C aujourd’hui : pensez à boire de l’eau régulièrement, sans attendre d’avoir soif.`, `Up to ${Math.round(m.tmax)} °C today: remember to drink water regularly, before you feel thirsty.`));
+    if (k === 'froid') msgs.push(MT(`Gel annoncé (${Math.round(m.tmin)} °C) : couvrez-vous bien en sortant.`, `Frost expected (${Math.round(m.tmin)} °C): wrap up warm when you go out.`));
+    if (k === 'pluie') msgs.push(MT('Journée pluvieuse annoncée : prenez soin de vous.', 'A rainy day ahead: take care of yourself.'));
+    if (k === 'pression') msgs.push(MT('La pression baisse nettement aujourd’hui : si vous y êtes sensible, accordez-vous du calme.', 'Pressure is dropping sharply today: if you are sensitive to it, allow yourself some calm.'));
+  });
+  const enceinte = (me().profiles || []).includes('enceinte');
+  if (enceinte && meteoTraits(today()).some(([k]) => k === 'pression')) msgs.push(MT('Forte baisse de pression annoncée aujourd’hui (souvent avant un orage). Si votre terme approche, c’est peut-être le bon moment de vérifier que votre sac de maternité est prêt et que le numéro de la maternité est à portée de main. Au moindre doute, appelez votre maternité ou votre sage-femme.', 'A sharp pressure drop is expected today (often before a storm). If your due date is near, it may be a good time to check your maternity bag is ready and the maternity unit’s number is at hand. If in doubt, call your maternity unit or midwife.'));
+  if (seasonal && m.pollen){ const pol = POLLENS.filter(([k]) => m.pollen[k] > 0).map(([k, l]) => MT(l[0], l[1]) + ' ' + m.pollen[k]); if (pol.length) msgs.push(MT('Pollens prévus aujourd’hui (grains/m³, valeur la plus haute) : ', 'Pollen expected today (grains/m³, highest value): ') + pol.join(', ') + '.'); }
+  if (!msgs.length) return;
+  let el = $('#meteo-rappel'); if (!el){ el = document.createElement('div'); el.id = 'meteo-rappel'; $('main').prepend(el); }
+  el.className = 'soft'; el.style.marginBottom = '12px';
+  el.innerHTML = msgs.map(t => `<p style="margin:0 0 6px">${esc(t)}</p>`).join('') + `<button class="link" id="meteo-ok">${MT('Merci, c’est noté','Thanks, noted')}</button>`;
+  $('#meteo-ok').addEventListener('click', () => { store.set('meteo_rappel_vu', today()); el.remove(); });
+}
+/* Réglages météo, affichés dans le carnet */
+function meteoReglagesHTML(){
+  const L0 = meteoLieu(), on = store.get('meteo_rappels', true) !== false;
+  return `<h3>${MT('Météo de mes journées','Weather of my days')}</h3>
+  <p class="muted" style="font-size:14px">${L0 ? MT('Ville : ', 'Town: ') + '<b>' + esc(L0.n) + '</b>' : MT('Choisissez votre ville pour relier la météo à vos journées. Seule la ville est envoyée au service météo Open-Meteo.', 'Choose your town to link the weather to your days. Only the town is sent to the Open-Meteo weather service.')}</p>
+  <div class="row"><input type="text" id="mt-ville" placeholder="${MT('Ex. : La Rochelle','E.g. La Rochelle')}"><button class="btn alt" data-mt="chercher" style="width:auto;padding:0 18px;margin:0">${MT('Chercher','Search')}</button></div><div id="mt-res"></div>
+  ${L0 ? `<label class="check"><input type="checkbox" id="mt-rappels"${on ? ' checked' : ''}><span>${MT('Petits rappels selon la météo, à l’ouverture de l’appli','Gentle weather reminders when opening the app')}<small>${MT('Chaleur, gel, pluie, baisse de pression, pollens (profil allergie saisonnière).','Heat, frost, rain, pressure drop, pollen (seasonal allergy profile).')}</small></span></label>` : ''}`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-mt]'); if (!b) return;
+  if (b.dataset.mt === 'chercher'){
+    const q = $('#mt-ville').value.trim(); if (!q) return;
+    $('#mt-res').innerHTML = `<p class="muted">${MT('Recherche…','Searching…')}</p>`;
+    try { const l = await meteoChercherVille(q); window._mtRes = l;
+      $('#mt-res').innerHTML = l.length ? '<ul class="table-list">' + l.map((x, i) => `<li><button class="link" data-mt="choisir" data-i="${i}" style="text-align:left">${esc(x.n)}</button></li>`).join('') + '</ul>' : `<p class="muted">${MT('Aucune ville trouvée.','No town found.')}</p>`;
+    } catch(err){ $('#mt-res').innerHTML = `<p class="muted">${MT('Pas de connexion pour l’instant.','No connection right now.')}</p>`; }
+  }
+  if (b.dataset.mt === 'choisir' && window._mtRes){ store.set('meteo_lieu', window._mtRes[+b.dataset.i]); track('meteo-ville'); await meteoMaj(true); carnetFiche(window._cbJour); }
+});
+document.addEventListener('change', e => { if (e.target.id === 'mt-rappels') store.set('meteo_rappels', e.target.checked); });
+
 function start(){
   $('#welcome').hidden = true;
   $('#me-name').value = me().name;
@@ -2284,6 +2388,7 @@ function start(){
   readRecipeLink();
   readCodeLink();
   setTimeout(ideeDuMois, 1500);
+  setTimeout(() => { meteoMaj().then(meteoRappels).catch(() => {}); }, 1200);
 }
 window.addEventListener('hashchange', () => { readRecipeLink(); readCodeLink(); });
 if (!people){
