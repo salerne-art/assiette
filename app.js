@@ -1684,7 +1684,7 @@ function shareText(d){
 function renderShare(){
   const box = $('#partage'); if (!box) return;
   const free = store.get('confiance_libre', []);
-  let h = `<h3>${SL('Ma liste à partager','My list to share')}</h3><p class="muted" style="font-size:14px">${SL('Pour un repas chez des amis : vos produits de confiance, marque comprise. Ajoutez-les depuis un résultat de scan, ou écrivez-les ici.','For a meal at friends’: your trusted products, brand included. Add them from a scan result, or type them here.')}</p>`;
+  let h = `<h3>${SL('Ma liste à partager','My list to share')}</h3><p class="muted" style="font-size:14px">${SL('Pour un repas chez des amis : vos produits de confiance, marque comprise. Ajoutez-les depuis un résultat de scan, ou écrivez-les ici. Ce sont aussi les seuls produits utilisés pour préparer les courses des recettes.','For a meal at friends’: your trusted products, brand included. Add them from a scan result, or type them here. They are also the only products used to prepare your recipes’ shopping.')}</p>`;
   h += trusted.length || free.length ? '<ul class="table-list">' + trusted.map(x => `<li style="justify-content:space-between"><span><b>${esc(x.t)}</b>${x.b ? ` <small style="display:inline">· ${esc(x.b)}</small>` : ''}</span><button class="link" data-tdel="${esc(x.c)}">${SL('Retirer','Remove')}</button></li>`).join('') + free.map((x, i) => `<li style="justify-content:space-between"><span>${esc(x)}</span><button class="link" data-fdel="${i}">${SL('Retirer','Remove')}</button></li>`).join('') + '</ul>' : `<div class="soft">${SL('Aucun produit de confiance pour l’instant.','No trusted product yet.')}</div>`;
   h += `<div class="row"><input type="text" id="free-item" placeholder="${SL('Ex. : huile d’olive Émile Noël, fruitée','E.g. Émile Noël olive oil, fruity')}" aria-label="${SL('Ajouter un produit','Add a product')}"><button class="btn alt" id="free-add" style="width:auto;padding:0 18px;margin:0">${SL('Ajouter','Add')}</button></div>
     <label class="check"><input type="checkbox" id="share-avoid"><span>${SL('Joindre ce que j’évite (ma liste de sensibilités)','Include what I avoid (my sensitivities list)')}<small>${SL('À vous de choisir : ce sont des informations personnelles.','Your choice: this is personal information.')}</small></span></label>
@@ -1849,7 +1849,8 @@ const HICON = {
   reagi: '<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16h.01"/>',
   lexique: '<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
-  recettes: '<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 4c0 2 2 2 2 4M14 4c0 2 2 2 2 4"/>'
+  recettes: '<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 4c0 2 2 2 2 4M14 4c0 2 2 2 2 4"/>',
+  courses: '<path d="M4 8h16l-2 11H6z"/><path d="M9 12l2 2 4-4"/>'
 };
 const tile = (k, t, s) => `<button class="hubtile" data-hub="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${HICON[k]}</svg><b>${t}</b><small>${s}</small></button>`;
 function renderHub(){
@@ -1869,6 +1870,7 @@ function renderHub(){
   <h3>${HL('À plusieurs','Together')}</h3><div class="hubgrid">
     ${tile('table', HL('Ma tablée','My table'), HL('Le foyer et les invités','Household and guests'))}
     ${tile('panier', HL('Mon panier','My basket'), HL('Les courses de la tablée','The table’s shopping'))}
+    ${tile('courses', HL('Courses de mes recettes','My recipes’ shopping'), HL('Avec mes produits de confiance','With my trusted products'))}
     ${tile('partage', HL('Mes produits de confiance','My trusted products'), HL('Ma liste à partager','My list to share'))}
   </div>
   <h3>${HL('Autour de moi','Around me')}</h3><div class="hubgrid">
@@ -1898,6 +1900,7 @@ document.addEventListener('click', e => {
   if (k === 'cycle'){ if (!m.profiles.includes('cycle')){ m.profiles.push('cycle'); savePeople(); renderPeople(); renderProfileBar(); } return cycleEditor(m.id); }
   if (k === 'table') return goTo('table');
   if (k === 'panier') return goTo('table', '#panier');
+  if (k === 'courses') return renderRecipeLists();
   if (k === 'partage') return goTo('table', '#partage');
   if (k === 'voyage') return goTo('table', '#voyage');
   if (k === 'carte') return showShops('');
@@ -1946,6 +1949,77 @@ function show(tab){
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
 
 /* ---------- Accueil ---------- */
+/* ---------- Courses d'une recette : rapprochement avec MES produits de confiance ----------
+   Le site envoie seulement le titre et la liste des ingrédients (#recette=...).
+   Tout le rapprochement se fait ici, sur le téléphone : rien ne repart vers le site. */
+const CL2 = (f, e) => LANG === 'en' ? e : f;
+const RSTOP = new Set(['de','du','des','la','le','les','un','une','et','ou','au','aux','en','a','d','l','pour','avec','sans','frais','fraiche','fraiches','bio','pure','pur','petit','petite','gros','grosse']);
+const rwords = s => norm(s).split(/\s+/).map(w => w.replace(/s$/, '')).filter(w => w.length > 2 && !RSTOP.has(w));
+function trustedFor(ing){
+  const fi = new Set(findFoods(ing).map(f => f.n)), wi = rwords(ing).slice(0, 3);
+  const hit = t => {
+    const ft = findFoods(t).map(f => f.n);
+    if (ft.some(n => fi.has(n))) return true;
+    const wt = new Set(rwords(t));
+    return wi.length && wi.filter(w => wt.has(w)).length >= Math.min(2, wi.length);
+  };
+  const out = trusted.filter(x => hit(x.t + ' ' + (x.b || ''))).map(x => ({t: x.t, b: x.b}));
+  store.get('confiance_libre', []).forEach(x => { if (hit(x)) out.push({t: x, b: ''}); });
+  return out;
+}
+let recipeLists = store.get('recettes_courses', []);
+const saveRecipeLists = () => store.set('recettes_courses', recipeLists);
+function recipeSheet(r){
+  const m = me();
+  const rows = r.i.map(ing => {
+    const ev = evaluate({title: ing, text: ing, source: 'texte'});
+    const w = personVerdict(ev, m).worst;
+    return {ing, prods: trustedFor(ing), warn: w != null && w >= 2};
+  });
+  const n = rows.filter(x => x.prods.length).length;
+  let h = `<h2>${CL2('Mes courses pour','My shopping for')} : ${esc(r.t)}</h2>
+  <div class="soft"><p style="margin:0">${CL2('Les produits proposés viennent <b>uniquement de vos produits de confiance</b> (Menu → Mes produits de confiance). Un produit simplement scanné, puis reposé en rayon, n’est pas gardé : pour qu’il apparaisse ici, ajoutez-le d’abord à vos produits de confiance.','Suggested products come <b>only from your trusted products</b> (Menu → My trusted products). A product you only scanned and put back is not kept: to see it here, add it to your trusted products first.')}</p></div>
+  <p class="muted" style="font-size:14px">${n} / ${rows.length} ${CL2('ingrédients déjà couverts par vos produits de confiance.','ingredients already covered by your trusted products.')}</p>
+  <ul class="table-list">` + rows.map(x => `<li style="display:block"><b>${esc(x.ing)}</b>
+    ${x.prods.length ? `<p style="margin:4px 0 0">✅ ${x.prods.map(p => esc(p.t) + (p.b ? ` <small style="display:inline">· ${esc(p.b)}</small>` : '')).join(' · ')}</p>` : `<p class="muted" style="margin:4px 0 0">🔍 ${CL2('Pas encore de produit de confiance : à scanner en magasin.','No trusted product yet: scan one in the shop.')}</p>`}
+    ${x.warn ? `<p style="margin:4px 0 0">⚠️ ${CL2('À vérifier selon votre profil : voyez les remplacements de la recette.','Check against your profile: see the recipe’s substitutions.')}</p>` : ''}</li>`).join('') + `</ul>
+  <button class="btn" id="rc-basket">${CL2('Tout mettre dans mon panier','Put it all in my basket')}</button>
+  ${r.u ? `<a class="btn alt" href="${esc(r.u)}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${CL2('Revoir la recette et ses remplacements','See the recipe and its substitutions')}</a>` : ''}
+  <p class="source">${CL2('Une inspiration, pas une prescription : chacun adapte la recette selon sa propre tolérance.','An inspiration, not a prescription: everyone adapts the recipe to their own tolerance.')}</p>`;
+  window._recipe = {r, rows};
+  $('#result-body').innerHTML = h;
+  $('#result').hidden = false; document.body.classList.add('sheet-open');
+}
+function readRecipeLink(){
+  const mm = location.hash.match(/#recette=([A-Za-z0-9_-]+)/); if (!mm) return;
+  try {
+    const r = JSON.parse(b64d(mm[1])); if (!r || !r.t || !Array.isArray(r.i)) return;
+    recipeLists = recipeLists.filter(x => x.t !== r.t); recipeLists.unshift({t: r.t, u: r.u || '', i: r.i.slice(0, 40)}); recipeLists = recipeLists.slice(0, 12); saveRecipeLists();
+    track('recette-courses');
+    history.replaceState(null, '', location.pathname);
+    recipeSheet(r);
+  } catch(e){}
+}
+function renderRecipeLists(){
+  let h = `<h2>${CL2('Courses de mes recettes','My recipes’ shopping')}</h2>
+  <p class="lead">${CL2('Sur recettesanshistamine.fr, touchez « Préparer mes courses dans l’appli » sous une recette : elle arrive ici, avec vos produits de confiance en face de chaque ingrédient.','On recettesanshistamine.fr, tap “Prepare my shopping in the app” under a recipe: it arrives here, with your trusted products next to each ingredient.')}</p>
+  <div class="soft"><p style="margin:0">${CL2('Seuls vos <b>produits de confiance</b> servent de référence. Pensez à y ajouter les produits qui vous conviennent après un scan.','Only your <b>trusted products</b> are used. Remember to add the products that suit you after a scan.')}</p></div>`;
+  h += recipeLists.length ? '<ul class="table-list">' + recipeLists.map((x, i) => `<li style="justify-content:space-between"><button class="link" data-rcopen="${i}" style="text-align:left"><b>${esc(x.t)}</b></button><button class="link" data-rcdel="${i}">${CL2('Retirer','Remove')}</button></li>`).join('') + '</ul>'
+    : `<p class="muted">${CL2('Aucune recette pour l’instant.','No recipe yet.')}</p>`;
+  h += `<a class="btn" href="https://recettesanshistamine.fr/recettes.html" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${CL2('Choisir une recette','Choose a recipe')}</a>`;
+  $('#result-body').innerHTML = h;
+  $('#result').hidden = false; document.body.classList.add('sheet-open');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('#rc-basket, [data-rcopen], [data-rcdel]'); if (!b) return;
+  if (b.id === 'rc-basket' && window._recipe){
+    window._recipe.rows.forEach(x => basketAddText((x.prods.length ? x.prods[0].t : x.ing).replace(/[,;\n]/g, ' ')));
+    track('recette-panier'); b.textContent = CL2('Dans le panier ✓','In the basket ✓'); b.disabled = true; return;
+  }
+  if (b.dataset.rcopen != null){ const x = recipeLists[+b.dataset.rcopen]; if (x) recipeSheet(x); return; }
+  if (b.dataset.rcdel != null){ recipeLists.splice(+b.dataset.rcdel, 1); saveRecipeLists(); renderRecipeLists(); }
+});
+
 function start(){
   $('#welcome').hidden = true;
   $('#me-name').value = me().name;
@@ -1955,7 +2029,9 @@ function start(){
   $('#info-feedback').innerHTML = feedbackLink(null);
   $('#mesures').innerHTML = mesuresHTML();
   readSharedLink();
+  readRecipeLink();
 }
+window.addEventListener('hashchange', () => readRecipeLink());
 if (!people){
   $('#w-checks').innerHTML = profileChecks('wp', ['intolerance']);
   $('#welcome').hidden = false;
