@@ -158,7 +158,7 @@ function bars(s){
     <div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px">${seg.map(x => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${x[1]};margin-right:5px"></i>${x[2]} <b>${s[x[0]]} %</b></span>`).join('')}</div>`;
 }
 function modeResult({title, subtitle = '', text, code = ''}){
-  if (window.MEMBRE && !MEMBRE.peut('membre')){ sheet(`<h2>${esc(title)}</h2>` + MEMBRE.teaser(L('L’analyse des étiquettes de vêtements','Clothing label analysis'))); return; }
+  if (window.MEMBRE && !MEMBRE.essayer('v', code || norm(title + ' ' + text).slice(0, 80))){ sheet(`<h2>${esc(title)}</h2>` + MEMBRE.teaser(L('L’analyse des étiquettes de vêtements','Clothing label analysis'), 'v')); return; }
   const parts = parseLabel(text);
   if (!parts.length){
     sheet(`<h2>${esc(title)}</h2><div class="soft">${L('Aucune fibre reconnue. Photographiez l’étiquette cousue à l’intérieur du vêtement, bien à plat et nette : c’est elle qui donne la composition.','No fibre recognised. Photograph the sewn-in label inside the garment, flat and sharp: it gives the composition.')}</div><button class="btn" data-mphoto="1">${L('Photographier l’étiquette','Photograph the label')}</button>`);
@@ -219,7 +219,7 @@ const PET_FLAGS = [
 ].map(x => ({...x, keys: x.k.map(norm)}));
 const CEREAL = ['ble','mais','cereales','farine','riz','orge','avoine','wheat','corn','maize','cereals','rice'].map(norm);
 function petResult({title, subtitle = '', text, code = '', cats = []}){
-  if (window.MEMBRE && !MEMBRE.peut('membre')){ sheet(`<h2>${esc(title)}</h2>` + MEMBRE.teaser(L('L’analyse de la nourriture de vos animaux','Pet food analysis'))); return; }
+  if (window.MEMBRE && !MEMBRE.essayer('n', code || norm(title))){ sheet(`<h2>${esc(title)}</h2>` + MEMBRE.teaser(L('L’analyse de la nourriture de vos animaux','Pet food analysis'), 'n')); return; }
   if (!String(text || '').trim()){
     sheet(`<h2>${esc(title)}</h2><div class="soft">${L('La composition n’est pas renseignée. Photographiez la rubrique « Composition » du paquet : l’analyse se fera sur le téléphone.','The composition is not listed. Photograph the “Composition” section of the pack: the analysis runs on the phone.')}</div><button class="btn" data-mphoto="1">${L('Photographier la composition','Photograph the composition')}</button>`);
     return;

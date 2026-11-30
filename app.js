@@ -2064,21 +2064,20 @@ document.addEventListener('click', e => {
 const ABONNEMENT = {
   actif: false,            // interrupteur général : true le jour du lancement des ventes
   montrerTotal: false,     // la case « Accès total » (scanner l'assiette) reste cachée tant que false
-  essaiJours: 14,
+  essai: {c: 2, m: 2, v: 2, n: 0},   // analyses détaillées offertes par univers (Corps, Maison, Mode, Animaux)
   prixMembre: '12 € par an',
   lienOffres: 'https://recettesanshistamine.fr/recettes.html#offres',
   cle: {kty: 'EC', crv: 'P-256', x: 'cRwKFo9-16LAGyRM-XmyGmkviLxZ0a2ez5ZK7bj0wB4', y: '8IPPaIczdM3YXwekfxn073erlCzGmXeOaLu4StRatZI'}
 };
 const MBL = (f, e) => LANG === 'en' ? e : f;
-const NIVEAUX = {gratuit: 0, essai: 1, membre: 1, total: 2};
+const NIVEAUX = {gratuit: 0, membre: 1, total: 2};
+const UNOMS = {c: ['Corps','Body'], m: ['Maison','Home'], v: ['Mode','Fashion'], n: ['Animaux','Pets']};
 const MEMBRE = {
   info(){ return store.get('membre', null); },
   aujourdhui(){ return new Date().toISOString().slice(0, 10); },
-  essaiFin(){ const d = store.get('essai_debut', null); if (!d) return null; const f = new Date(d); f.setDate(f.getDate() + ABONNEMENT.essaiJours); return f.toISOString().slice(0, 10); },
   niveau(){
     const m = this.info(), t = this.aujourdhui();
     if (m && m.e >= t) return m.n === 'T' ? 'total' : 'membre';
-    const ef = this.essaiFin(); if (ef && ef >= t) return 'essai';
     return 'gratuit';
   },
   /* besoin : 'membre' (univers Corps, Maison, Mode, Animaux, idée du mois) ou 'total' (futures fonctions IA) */
@@ -2090,7 +2089,6 @@ const MEMBRE = {
     const n = this.niveau(), m = this.info();
     if (n === 'total') return MBL('Accès total, jusqu’au ','Full access, until ') + m.e;
     if (n === 'membre') return MBL('Membre, jusqu’au ','Member, until ') + m.e;
-    if (n === 'essai') return MBL('Essai Membre, jusqu’au ','Member trial, until ') + this.essaiFin();
     return MBL('Accès gratuit','Free access');
   },
   async verifier(code){
@@ -2112,13 +2110,23 @@ const MEMBRE = {
     store.set('membre', r); if (window.track) track('membre-activation');
     return {ok: true, msg: MBL('Bienvenue ! Votre statut : ','Welcome! Your status: ') + this.libelle() + '.'};
   },
-  commencerEssai(){ if (!store.get('essai_debut', null)) store.set('essai_debut', this.aujourdhui()); if (window.track) track('membre-essai'); },
+  /* Essai : quelques analyses détaillées par univers ; rouvrir le même produit ne compte pas deux fois */
+  restant(u){ const used = (store.get('essai_usage', {})[u] || []).length; return Math.max(0, (ABONNEMENT.essai[u] || 0) - used); },
+  essayer(u, cle){
+    if (!ABONNEMENT.actif || NIVEAUX[this.niveau()] >= 1) return true;
+    const all = store.get('essai_usage', {}), used = all[u] || [], k = String(cle || '').slice(0, 80);
+    if (k && used.includes(k)) return true;
+    if (used.length >= (ABONNEMENT.essai[u] || 0)) return false;
+    used.push(k || ('x' + used.length)); all[u] = used; store.set('essai_usage', all);
+    if (window.track) track('essai-' + u); return true;
+  },
   /* Encadré affiché à la place d'une fonction réservée */
-  teaser(quoi){
-    const essaiDispo = !store.get('essai_debut', null);
+  teaser(quoi, u){
+    const offert = u ? (ABONNEMENT.essai[u] || 0) : 0;
+    const essaiTxt = u && offert ? MBL(`Vos ${offert} analyses d’essai dans l’univers ${UNOMS[u][0]} ont été utilisées.`, `Your ${offert} trial analyses in the ${UNOMS[u][1]} universe have been used.`) : '';
     return `<div class="soft" style="border:1.5px solid var(--deep)"><p style="margin:0 0 6px"><b>${MBL('Réservé aux Membres','For Members')}</b></p>
+      ${essaiTxt ? `<p style="margin:0 0 6px">${esc(essaiTxt)}</p>` : ''}
       <p style="margin:0 0 8px">${esc(quoi)} ${MBL('fait partie des fonctions de confort, pour ','is one of the comfort features, for ')}${ABONNEMENT.prixMembre}. ${MBL('Le scan des aliments et l’alerte de vos allergies restent gratuits, à vie.','Food scanning and your allergy alerts stay free, for life.')}</p>
-      ${essaiDispo ? `<button class="btn" data-mb="essai">${MBL('Essayer gratuitement ' + ABONNEMENT.essaiJours + ' jours','Try free for ' + ABONNEMENT.essaiJours + ' days')}</button>` : ''}
       <a class="btn alt" href="${ABONNEMENT.lienOffres}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${MBL('Devenir Membre','Become a Member')}</a>
       <button class="link" data-mb="code">${MBL('J’ai un code d’activation','I have an activation code')}</button></div>`;
   },
@@ -2130,7 +2138,7 @@ const MEMBRE = {
     h += `<h3>${MBL('Ce qui reste gratuit, à vie','What stays free, for life')}</h3><p>${MBL('Le scan des aliments, les profils liés à une maladie ou une allergie, l’alerte de vos allergies dans tous les univers.','Food scanning, profiles linked to an illness or allergy, allergy alerts in every universe.')}</p>
       <h3>${MBL('Membre','Member')} · ${ABONNEMENT.prixMembre}</h3><p>${MBL('Le détail complet dans les univers Corps, Maison, Mode et Animaux, et l’idée du mois sur le site de recettes. Achat ponctuel, sans renouvellement automatique.','Full detail in the Body, Home, Fashion and Pets universes, and the idea of the month on the recipe site. One-off purchase, no automatic renewal.')}</p>`;
     if (ABONNEMENT.montrerTotal) h += `<h3>${MBL('Accès total','Full access')}</h3><p>${MBL('Tout l’accès Membre, plus les analyses par photo d’un plat ou d’un menu.','Everything in Member, plus photo analysis of a dish or a menu.')}</p>`;
-    if (n === 'gratuit' && !store.get('essai_debut', null)) h += `<button class="btn" data-mb="essai">${MBL('Essayer gratuitement ' + ABONNEMENT.essaiJours + ' jours','Try free for ' + ABONNEMENT.essaiJours + ' days')}</button>`;
+    if (n === 'gratuit') h += `<h3>${MBL('Pour découvrir','To try it out')}</h3><p>${MBL('Quelques analyses détaillées sont offertes pour découvrir : ','A few detailed analyses are offered to try: ')}${['c','m','v'].map(u => esc(MBL(UNOMS[u][0], UNOMS[u][1])) + ' ' + this.restant(u) + '/' + ABONNEMENT.essai[u]).join(' · ')}.</p>`;
     h += `<a class="btn alt" href="${ABONNEMENT.lienOffres}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${MBL('Devenir Membre','Become a Member')}</a>
       <h3>${MBL('J’ai un code d’activation','I have an activation code')}</h3>
       <div class="row"><input type="text" id="mb-code" placeholder="${MBL('Collez votre code ici','Paste your code here')}" autocomplete="off"><button class="btn alt" data-mb="valider" style="width:auto;padding:0 18px;margin:0">${MBL('Valider','Confirm')}</button></div>
@@ -2142,7 +2150,6 @@ const MEMBRE = {
 window.MEMBRE = MEMBRE;
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-mb]'); if (!b) return;
-  if (b.dataset.mb === 'essai'){ MEMBRE.commencerEssai(); MEMBRE.fiche(); return; }
   if (b.dataset.mb === 'code'){ MEMBRE.fiche(); setTimeout(() => { const i = $('#mb-code'); if (i) i.focus(); }, 60); return; }
   if (b.dataset.mb === 'valider'){ const r = await MEMBRE.activer($('#mb-code').value); $('#mb-msg').textContent = r.msg; if (r.ok) setTimeout(() => MEMBRE.fiche(), 1200); }
 });
