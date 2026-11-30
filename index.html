@@ -113,8 +113,8 @@ a.btn{text-decoration:none}
 .check{display:flex;gap:12px;align-items:flex-start;padding:10px 0;cursor:pointer}
 .check input{width:22px;height:22px;margin-top:2px;accent-color:var(--deep);flex:none}
 /* Onglets */
-nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{border:0;background:none;color:var(--muted);font:600 12px Nunito,sans-serif;padding:8px 2px 10px;min-height:64px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button,nav a.navlink{border:0;background:none;text-decoration:none;color:var(--muted);font:600 12px Nunito,sans-serif;padding:8px 2px 10px;min-height:64px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
 nav svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-current=page]{color:var(--deep);font-weight:800}
 /* Accueil */
@@ -136,7 +136,7 @@ header .logo img{width:80%;height:80%}
 .btn{background:var(--ub);color:#121a16}
 .btn.alt{background:var(--band);color:var(--ink)}
 nav{background:var(--ub);border-top:0;box-shadow:0 -4px 16px rgba(60,50,30,.10);transition:background .3s}
-nav button{color:#2b362f}
+nav button,nav a.navlink{color:#2b362f}
 nav button[aria-current=page]{color:#0e1512}
 nav button[aria-current=page] svg{background:rgba(255,255,255,.6);border-radius:10px;padding:2px;stroke-width:2.2}
 :root[data-u=a] .only-cm,:root[data-u=c] .only-a,:root[data-u=m] .only-a,:root[data-u=v] .only-a,:root[data-u=n] .only-a,:root[data-u=n] .only-cm,:root[data-u=v] .only-cm:not([data-tab=lexique]){display:none}
@@ -284,6 +284,7 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
   <button data-tab="liste" class="only-cm"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Ma liste</span></button>
   <button data-tab="reagi" class="only-cm"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16h.01"/></svg><span>J'ai réagi</span></button>
   <button data-tab="lexique" class="only-cm"><svg viewBox="0 0 24 24"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg><span>Lexique</span></button>
+  <a class="navlink only-a" href="https://recettesanshistamine.fr/recettes.html" target="_blank" rel="noopener" aria-label="Les recettes, c’est par ici : recettesanshistamine.fr"><svg viewBox="0 0 24 24"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 4c0 2 2 2 2 4M14 4c0 2 2 2 2 4"/></svg><span>Recettes</span></a>
   <button data-tab="hub"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Menu</span></button>
 </nav>
 
@@ -303,11 +304,11 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
   </form>
 </div></div>
 
-<script src="data.js?v=20261130e"></script>
-<script src="i18n.js?v=20261130e"></script>
-<script src="app.js?v=20261130e"></script>
-<script src="extension.js?v=20261130e"></script>
-<script src="mode.js?v=20261130e"></script>
+<script src="data.js?v=20261130f"></script>
+<script src="i18n.js?v=20261130f"></script>
+<script src="app.js?v=20261130f"></script>
+<script src="extension.js?v=20261130f"></script>
+<script src="mode.js?v=20261130f"></script>
 <script data-goatcounter="https://justeuneassiette.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>
