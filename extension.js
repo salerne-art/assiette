@@ -623,6 +623,7 @@ document.addEventListener('click', e => {
 
 if (LANG === 'en'){
   [['liste','My list'],['reagi','I reacted'],['lexique','Glossary'],['hub','Menu']].forEach(([t, l]) => { const s = document.querySelector(`nav [data-tab=${t}] span`); if (s) s.textContent = l; });
+  { const r = document.querySelector('nav a.navlink span'); if (r) r.textContent = 'Recipes'; }
   document.querySelectorAll('.uni button').forEach(b => { b.textContent = U[b.dataset.u]; });
 }
 function dayIngredient(){

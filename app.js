@@ -1563,24 +1563,43 @@ document.querySelectorAll('[data-dictate]').forEach(btn => {
   });
 });
 
-/* ---------- Analyse à la voix : 4e façon d'analyser, visible sur l'écran principal ---------- */
+/* ---------- Analyse à la voix : 4e façon d'analyser, visible sur l'écran principal ----------
+   Si la reconnaissance vocale du navigateur n'est pas disponible (fréquent sur iPhone quand l'appli est
+   installée sur l'écran d'accueil), on ouvre la zone de texte : le micro du clavier du téléphone prend le relais. */
 (function(){
   const btn = $('#voice-btn'); if (!btn) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR){ btn.hidden = true; return; }
+  const EN = () => LANG === 'en';
+  const label = $('#t-voice'), base = () => EN() ? 'Say a food or the ingredients' : 'Dire un aliment ou des ingrédients';
+  const clavier = (raison) => {
+    btn.classList.remove('on'); label.textContent = base();
+    $('#ing-panel').open = true; const ta = $('#ing-text'); ta.focus();
+    try { $('#ing-panel').scrollIntoView({behavior: 'smooth', block: 'center'}); } catch(e){}
+    $('#scan-status').textContent = (raison ? raison + ' ' : '') + (EN() ? 'Tap the microphone on your keyboard to dictate, then “Analyse”.' : 'Touchez le micro de votre clavier pour dicter, puis « Analyser ».');
+  };
   btn.addEventListener('click', () => {
-    const r = new SR(); r.lang = LANG === 'en' ? 'en-GB' : 'fr-FR'; r.interimResults = false;
-    const st = $('#scan-status'); st.textContent = LANG === 'en' ? 'Listening… say a food, a product or its ingredients.' : 'Je vous écoute… dites un aliment, un produit ou ses ingrédients.';
-    btn.classList.add('on'); let ok = false;
+    if (!SR) return clavier('');
+    let r; try { r = new SR(); } catch(e){ return clavier(''); }
+    r.lang = EN() ? 'en-GB' : 'fr-FR'; r.interimResults = false; r.maxAlternatives = 1;
+    const st = $('#scan-status'); let demarre = false, ok = false;
+    btn.classList.add('on'); label.textContent = EN() ? '● Listening… speak now' : '● Je vous écoute… parlez';
+    st.textContent = EN() ? 'Say a food, a product or its ingredients.' : 'Dites un aliment, un produit ou ses ingrédients.';
+    r.onstart = () => { demarre = true; };
     r.onresult = ev => {
       ok = true; const t = ev.results[0][0].transcript;
       $('#ing-panel').open = true; $('#ing-text').value = t;
-      st.textContent = (LANG === 'en' ? 'Heard: ' : 'Entendu : ') + t;
+      st.textContent = (EN() ? 'Heard: ' : 'Entendu : ') + t;
       track('voix-analyse'); $('#ing-go').click();
     };
-    r.onerror = () => { st.textContent = LANG === 'en' ? 'I did not catch that. Try again, or type it.' : 'Je n’ai pas bien entendu. Réessayez, ou écrivez-le.'; };
-    r.onend = () => { btn.classList.remove('on'); if (!ok && !st.textContent.includes('entendu') && !st.textContent.includes('catch')) st.textContent = ''; };
-    try { r.start(); } catch(e){ btn.classList.remove('on'); }
+    r.onerror = ev => {
+      const e = ev && ev.error;
+      if (e === 'not-allowed' || e === 'service-not-allowed') return clavier(EN() ? 'The microphone is not allowed here.' : 'Le micro n’est pas autorisé ici.');
+      if (e === 'no-speech') { st.textContent = EN() ? 'I heard nothing. Tap again and speak.' : 'Je n’ai rien entendu. Touchez à nouveau et parlez.'; return; }
+      return clavier(EN() ? 'Voice recognition is not available.' : 'La reconnaissance vocale n’est pas disponible.');
+    };
+    r.onend = () => { btn.classList.remove('on'); label.textContent = base(); };
+    try { r.start(); } catch(e){ return clavier(''); }
+    setTimeout(() => { if (!demarre && !ok){ try { r.abort(); } catch(e){} clavier(EN() ? 'Voice recognition did not start.' : 'La reconnaissance vocale n’a pas démarré.'); } }, 2500);
   });
 })();
 
@@ -1916,7 +1935,7 @@ function renderHub(){
   box.innerHTML = `<h2>${HL('Menu','Menu')}</h2><p class="lead">${HL('Toutes les fonctions de l’appli, au même endroit.','All the app’s features, in one place.')}</p>
   <button class="hubtile" data-hub="voix" style="width:100%;min-height:72px;flex-direction:row;align-items:center;gap:14px;margin:6px 0 4px;${store.get('opt_voice', false) ? 'border-color:var(--deep);background:var(--band)' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span><b>${HL('Lecture vocale des résultats','Results read aloud')} : ${store.get('opt_voice', false) ? HL('activée','on') : HL('désactivée','off')}</b><small>${HL('Pour les personnes malvoyantes : chaque résultat est lu à voix haute dès qu’il s’affiche.','For visually impaired people: each result is read aloud as soon as it appears.')}</small></span></button>
   <div class="hubgrid" style="margin-top:10px">
-    ${tile('statut', HL('Mon statut','My status'), esc(MEMBRE.libelle()))}
+    ${membreVisible() ? tile('statut', HL('Mon statut','My status'), esc(MEMBRE.libelle())) : ''}
     ${tile('contact', HL('Nous contacter','Contact us'), HL('Une question, un avis, une idée','A question, feedback, an idea'))}
     ${tile('mentions', HL('Mentions légales','Legal notice'), HL('Éditrice, données, confidentialité','Publisher, data, privacy'))}
     ${tile('effacer', HL('Effacer mes données','Delete my data'), HL('Tout ce qui est sur ce téléphone','Everything on this phone'))}
@@ -1929,7 +1948,7 @@ function renderHub(){
     ${tile('sens', HL('Ma liste de sensibilités','My sensitivities'), HL('Ce à quoi je réagis','What I react to'))}
     ${tile('reagi', HL('J’ai réagi','I reacted'), HL('Ingrédients en commun','Shared ingredients'))}
     ${tile('journee', HL('Ma journée','My day'), HL('Bilan doux et repas suivant','Gentle summary and next meal'))}
-    ${tile('carnet', HL('Mon carnet de bien-être','My wellbeing journal'), HL('Repas, sensations, statistiques','Meals, feelings, statistics'))}
+    ${membreVisible() ? tile('carnet', HL('Mon carnet de bien-être','My wellbeing journal'), HL('Repas, sensations, statistiques','Meals, feelings, statistics')) : ''}
   </div>
   <h3>${HL('À plusieurs','Together')}</h3><div class="hubgrid">
     ${tile('table', HL('Ma tablée','My table'), HL('Le foyer et les invités','Household and guests'))}
@@ -2098,6 +2117,7 @@ document.addEventListener('click', e => {
 const ABONNEMENT = {
   actif: false,            // interrupteur général : true le jour du lancement des ventes
   montrerTotal: false,     // la case « Accès total » (scanner l'assiette) reste cachée tant que false
+  montrerMembre: false,    // fonctions Membre cachées au public jusqu'au lancement ; aperçu privé : ouvrir l'appli avec #apercu
   essai: {c: 2, m: 2, v: 2, n: 0},   // analyses détaillées offertes par univers (Corps, Maison, Mode, Animaux)
   prixMembre: '12 € par an',
   lienOffres: 'https://recettesanshistamine.fr/recettes.html#offres',
@@ -2105,6 +2125,10 @@ const ABONNEMENT = {
 };
 const MBL = (f, e) => LANG === 'en' ? e : f;
 const NIVEAUX = {gratuit: 0, membre: 1, total: 2};
+/* Aperçu privé pour l'éditrice : app.recettesanshistamine.fr/#apercu (une fois) ; #apercu-off pour revenir */
+if (/#apercu-off/.test(location.hash)) { store.set('apercu', false); history.replaceState(null, '', location.pathname); }
+else if (/#apercu/.test(location.hash)) { store.set('apercu', true); history.replaceState(null, '', location.pathname); }
+const membreVisible = () => ABONNEMENT.montrerMembre || store.get('apercu', false);
 const UNOMS = {c: ['Corps','Body'], m: ['Maison','Home'], v: ['Mode','Fashion'], n: ['Animaux','Pets']};
 const MEMBRE = {
   info(){ return store.get('membre', null); },
@@ -2196,7 +2220,7 @@ async function readCodeLink(){
 }
 /* Alerte « nouvelle idée du mois » (Membres) : lue sur le site, affichée une fois par idée */
 async function ideeDuMois(){
-  if (!MEMBRE.peut('membre')) return;
+  if (!membreVisible() || !MEMBRE.peut('membre')) return;
   try {
     const r = await fetch('https://recettesanshistamine.fr/idee-du-mois.json', {cache: 'no-store'}); if (!r.ok) return;
     const d = await r.json(); if (!d || !d.id || store.get('idee_vue', '') === d.id) return;
@@ -2368,6 +2392,7 @@ function meteoStats(){
 }
 /* Rappels doux à l'ouverture de l'appli (désactivables) */
 function meteoRappels(){
+  if (!membreVisible()) return;
   if (!(window.MEMBRE && MEMBRE.peut('membre')) || !meteoLieu() || store.get('meteo_rappels', true) === false) return;
   const m = meteoJours()[today()]; if (!m || store.get('meteo_rappel_vu', '') === today()) return;
   const msgs = [], seasonal = (me().profiles || []).includes('saisonnier');
