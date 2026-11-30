@@ -1864,7 +1864,7 @@ const RECETTES_OUVERTES = [
   {t: 'Velouté de butternut au curcuma et gingembre', u: 'https://recettesanshistamine.fr/recettes/veloute-butternut.html', c: 'Alimentation anti-inflammatoire', m: 'Repas, entrée · Salé'}
 ];
 function hubRecipesHTML(list){
-  return `<ul class="table-list">${list.map(x => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;display:block;padding:4px 0"><b>${esc(x.t)}</b><br><small class="muted">${esc(x.c)}${x.m ? ' · ' + esc(x.m) : ''}</small></a></li>`).join('')}</ul>
+  return `<div style="display:grid;gap:10px;margin:8px 0 12px">${list.map(x => `<a href="${esc(x.u)}" target="_blank" rel="noopener" style="display:block;color:inherit;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 1px 4px rgba(0,0,0,.05)"><span style="display:inline-block;font-size:12px;font-weight:700;background:var(--band);color:var(--deep);border-radius:999px;padding:2px 10px;margin-bottom:6px">${HL('Offerte','Free')} · ${esc(x.c)}</span><b style="display:block;font-size:16px;line-height:1.3">${esc(x.t)}</b>${x.m ? `<small class="muted" style="display:block;margin-top:4px">${esc(x.m)}</small>` : ''}</a>`).join('')}</div>
   <div class="soft"><p style="margin:0">${HL('Une recette offerte par catégorie. D’autres recettes vous attendent sur le site, à l’unité ou en carnet : des achats ponctuels, sans abonnement.','One free recipe per category. More recipes await on the site, single or in booklets: one-off purchases, no subscription.')} <a href="https://recettesanshistamine.fr/recettes.html#offres" target="_blank" rel="noopener">${HL('Voir les recettes','See the recipes')}</a></p></div>`;
 }
 async function refreshHubRecipes(){
