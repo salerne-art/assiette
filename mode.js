@@ -256,6 +256,7 @@ async function lookup(u, code){
   st.textContent = '';
   const title = p ? (lg() === 'en' ? p.product_name_en || p.product_name : p.product_name_fr || p.product_name) || L('Produit sans nom','Unnamed product') : '';
   const text = p ? (lg() === 'en' ? p.ingredients_text_en || p.ingredients_text : p.ingredients_text_fr || p.ingredients_text) || '' : '';
+  if (window.markPending && (!p || !text.trim())) window.markPending(code, u, title);
   if (u === 'n'){
     if (p) return petResult({title, subtitle: p.brands || '', text, code, cats: p.categories_tags || []});
     return sheet(`<h2>${L('Produit inconnu','Unknown product')}</h2><div class="soft">${L('Ce code n’est pas encore dans Open Pet Food Facts, la base ouverte de la nourriture pour animaux. Photographiez le devant du paquet pour le retrouver par son nom, ou la rubrique « Composition ».','This code is not yet in Open Pet Food Facts, the open pet food database. Photograph the front of the pack to find it by name, or the “Composition” section.')}</div><button class="btn" data-front="1">${L('📷 Retrouver le produit avec la photo du devant','📷 Find the product from a photo of the front')}</button><button class="btn alt" data-mphoto="1">${L('Photographier la composition','Photograph the composition')}</button><p class="source"><a href="https://world.openpetfoodfacts.org/product/${encodeURIComponent(code)}" target="_blank" rel="noopener">${L('Ajouter ce produit à Open Pet Food Facts','Add this product to Open Pet Food Facts')}</a></p>`);

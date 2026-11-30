@@ -623,7 +623,20 @@ function cyclePhase(p){
   const k = day <= dur ? 'regles' : day > L - 7 ? 'premenstruelle' : (day >= L - 16 && day <= L - 12) ? 'ovulation' : 'folliculaire';
   return {k, day};
 }
-function cycleTips(k, hist){
+/* Situations particulières : repères reconnus, par l'alimentation seulement, jamais de poids ni de calories. */
+const CYC_COND = {
+  sopk: CL('SOPK (ovaires polykystiques)','PCOS'),
+  spm: CL('Syndrome prémenstruel marqué','Marked PMS'),
+  endo: CL('Endométriose','Endometriosis')
+};
+const cycleOf = p => p.cycle || {};
+const cycCond = (p, k) => (cycleOf(p).cond || []).includes(k);
+function cycleAvoidHits(p, ph, text){
+  const a = cycleOf(p).avoid || {}, t = ' ' + norm(text).trim() + ' ';
+  const words = [a.tout, a[ph.k]].filter(Boolean).join(',').split(/,|\n/).map(x => x.trim()).filter(Boolean);
+  return [...new Set(words.filter(w => { const n = ' ' + norm(w).trim() + ' '; return n.trim() && (t.includes(n) || t.includes(n.replace(/ $/, 's '))); }))];
+}
+function cycleTips(k, hist, p){
   const t = [];
   if (k === 'regles'){
     t.push(CL('Les règles font perdre du fer : c’est le moment de privilégier les aliments riches en fer, avec de la vitamine C au même repas.','Periods mean iron loss: a good time for iron-rich foods, with vitamin C in the same meal.'));
@@ -634,7 +647,10 @@ function cycleTips(k, hist){
     t.push(CL('Le calcium (laitages, sardines, amandes, eaux riches en calcium) a montré un intérêt contre certains symptômes prémenstruels.','Calcium (dairy, sardines, almonds, calcium-rich waters) has shown benefit for some premenstrual symptoms.'));
   }
   if (hist && (k === 'ovulation' || k === 'premenstruelle')) t.push(CL('Avec un profil histamine : certaines femmes signalent plus de réactions ces jours-là. Un peu plus de vigilance peut aider.','With a histamine profile: some women report more reactions on these days. A little extra care can help.'));
-  if (k === 'folliculaire') t.push(CL('Phase souvent plus confortable : rien de particulier à surveiller.','Often a more comfortable phase: nothing special to watch.'));
+  if (k === 'folliculaire' && !(p && cycCond(p, 'sopk'))) t.push(CL('Phase souvent plus confortable : rien de particulier à surveiller.','Often a more comfortable phase: nothing special to watch.'));
+  if (p && cycCond(p, 'spm') && k === 'premenstruelle') t.push(CL('SPM : dans des essais, la vitamine B6, le calcium et le zinc ont aidé certains symptômes. Par l’assiette : pois chiches, poisson, volaille, banane pour la B6 ; graines de courge, lentilles, fruits de mer pour le zinc. Ici, uniquement par l’assiette.','PMS: in trials, vitamin B6, calcium and zinc helped some symptoms. On the plate: chickpeas, fish, poultry, banana for B6; pumpkin seeds, lentils, seafood for zinc. Here, through food only.'));
+  if (p && cycCond(p, 'endo') && (k === 'regles' || k === 'premenstruelle')) t.push(CL('Endométriose : aucun régime n’a fait ses preuves contre la maladie elle-même. Pour les troubles digestifs (ballonnements, douleurs au ventre), le régime pauvre en FODMAP a aidé 6 femmes sur 10 dans un essai : c’est un régime restrictif, prévu pour quelques semaines avant de réintroduire les aliments. Notez dans « Mon cycle » ce qui vous réussit mal à cette période : l’appli le repérera.','Endometriosis: no diet has been proven against the disease itself. For gut symptoms (bloating, tummy pain), a low-FODMAP diet helped 6 women in 10 in a trial: it is restrictive, meant for a few weeks before foods are reintroduced. Note in “My cycle” what disagrees with you at this time: the app will spot it.'));
+  if (p && cycCond(p, 'sopk')) t.push(CL('SOPK : aucun régime particulier n’a fait ses preuves. Les repères reconnus sont ceux d’une alimentation saine : des fibres (légumes, légumineuses, céréales complètes), moins de sucres ajoutés et de produits ultra-transformés.','PCOS: no specific diet has been proven. The recognised guidance is healthy eating: fibre (vegetables, pulses, wholegrains), less added sugar and ultra-processed food.'));
   return t;
 }
 function cycleCard(){
@@ -643,7 +659,7 @@ function cycleCard(){
   if (!ph) return `<div class="soft"><b>${CL('Cycle','Cycle')}</b> · ${CL('Indiquez la date de vos dernières règles dans Menu, puis « Mon cycle », pour des repères selon la phase.','Enter the date of your last period in Menu, then “My cycle”, for phase-based guides.')}</div>`;
   const hist = m.profiles.some(p => PROFILES[p].kind === 'hist');
   const obs = ((m.cycle || {}).obs || {})[ph.k];
-  return `<div class="soft"><b>${CL('Phase estimée : ','Estimated phase: ')}${esc(PHASES[ph.k][0])}${ph.day ? ' · ' + CL('jour ','day ') + ph.day : ''}</b>${cycleTips(ph.k, hist).map(x => `<p style="margin:6px 0 0">${esc(x)}</p>`).join('')}${obs ? `<p style="margin:6px 0 0"><b>${CL('Mon observation : ','My observation: ')}</b>${esc(obs)}</p>` : ''}</div>`;
+  return `<div class="soft"><b>${CL('Phase estimée : ','Estimated phase: ')}${esc(PHASES[ph.k][0])}${ph.day ? ' · ' + CL('jour ','day ') + ph.day : ''}</b>${cycleTips(ph.k, hist, m).map(x => `<p style="margin:6px 0 0">${esc(x)}</p>`).join('')}${obs ? `<p style="margin:6px 0 0"><b>${CL('Mon observation : ','My observation: ')}</b>${esc(obs)}</p>` : ''}</div>`;
 }
 function cycleBlock(ev, m){
   if (ev.empty || !hasCycle(m)) return '';
@@ -654,10 +670,18 @@ function cycleBlock(ev, m){
   if (ph.k === 'premenstruelle' && / cafe | coffee | alcool | vin | biere | wine | beer /.test(t)) notes.push(CL('Café ou alcool : à modérer avant les règles.','Coffee or alcohol: best eased off before the period.'));
   if (ph.k === 'premenstruelle' && sugary) notes.push(CL('Produit sucré, en phase prémenstruelle.','Sugary product, premenstrual phase.'));
   if (ph.k === 'regles' && (ev.foods || []).some(f => ['Viandes','Poissons','Légumineuses'].includes(f.gid))) notes.push(CL('Une bonne source de fer pendant les règles ✓','A good iron source during your period ✓'));
-  const obs = ((m.cycle || {}).obs || {})[ph.k];
+  if (cycCond(m, 'sopk')){
+    if (sugary) notes.push(CL('SOPK : produit sucré. Les sucres ajoutés sont à limiter, d’après les recommandations.','PCOS: sugary product. Added sugar is best limited, according to guidelines.'));
+    if (ev.nova === 4) notes.push(CL('SOPK : produit ultra-transformé, à limiter.','PCOS: ultra-processed, best limited.'));
+    if ((ev.foods || []).some(f => f.gid === 'Légumineuses') || / complet | complete | lentille | pois chiche | haricot | avoine /.test(' ' + t + ' ')) notes.push(CL('SOPK : riche en fibres ✓','PCOS: rich in fibre ✓'));
+  }
+  const obs = cycleOf(m).obs ? cycleOf(m).obs[ph.k] : '';
   if (obs && (sugary || notes.length)) notes.push(CL('Votre observation : ','Your observation: ') + obs);
-  if (!notes.length) return '';
-  return `<h3>${CL('Cycle','Cycle')} · ${esc(PHASES[ph.k][0])}</h3><div class="soft">${notes.map(x => `<p style="margin:4px 0">${esc(x)}</p>`).join('')}</div>`;
+  const hits = cycleAvoidHits(m, ph, allergyText(ev));
+  if (hits.length) for (let i = notes.length - 1; i >= 0; i--) if (notes[i].includes('✓')) notes.splice(i, 1);
+  const alert = hits.length ? `<div class="algcross"><b>${CL('À éviter','To avoid')} · ${esc(PHASES[ph.k][0])}</b>${CL('Contient ce que vous avez noté pour cette période : ','Contains what you noted for this time: ')}${esc(hits.join(' ; '))}<small>${CL('D’après vos propres consignes.','Based on your own instructions.')}</small></div>` : '';
+  if (!notes.length && !alert) return '';
+  return `<h3>${CL('Cycle','Cycle')} · ${esc(PHASES[ph.k][0])}</h3>${alert}${notes.length ? `<div class="soft">${notes.map(x => `<p style="margin:4px 0">${esc(x)}</p>`).join('')}</div>` : ''}`;
 }
 function cycleEditor(id){
   const p = people.find(x => x.id === id); if (!p) return;
@@ -668,17 +692,26 @@ function cycleEditor(id){
     <div class="row" style="margin-top:10px"><label style="flex:1">${CL('Durée du cycle (jours)','Cycle length (days)')}<input type="text" inputmode="numeric" id="cy-len" value="${esc(c.len || 28)}"></label><label style="flex:1">${CL('Durée des règles','Period length')}<input type="text" inputmode="numeric" id="cy-dur" value="${esc(c.dur || 5)}"></label></div>
     <h3>${CL('Ou choisir la phase soi-même','Or choose the phase yourself')}</h3><p class="muted" style="font-size:14px">${CL('Plus juste pour les cycles irréguliers.','More accurate for irregular cycles.')}</p>
     <select id="cy-manual" style="width:100%;min-height:46px;border-radius:14px;padding:0 12px;font:16px Nunito,sans-serif"><option value="">${CL('Calcul automatique','Automatic')}</option>${Object.keys(PHASES).map(k => `<option value="${k}" ${c.manual === k ? 'selected' : ''}>${esc(PHASES[k][0])}</option>`).join('')}</select>
+    <h3>${CL('Ma situation','My situation')}</h3><p class="muted" style="font-size:14px">${CL('Cochez ce qui vous concerne. Les repères s’adaptent.','Tick what applies to you. The guides adapt.')}</p>
+    <div class="algchips">${Object.keys(CYC_COND).map(k => `<button class="chip alg${(c.cond || []).includes(k) ? ' on' : ''}" data-cyc="${k}" aria-pressed="${(c.cond || []).includes(k)}">${esc(CYC_COND[k])}</button>`).join('')}</div>
+    <h3>${CL('À éviter selon la période','To avoid at certain times')}</h3><p class="muted" style="font-size:14px">${CL('Ce que vous souhaitez éviter à certaines périodes. L’appli le repère dans vos scans pendant cette période. Séparez par des virgules.','What you wish to avoid at certain times. The app spots it in your scans at that time. Separate with commas.')}</p>
+    <label style="display:block;margin-top:8px">${CL('Pendant tout le cycle','Throughout the cycle')}<input type="text" id="cy-av-tout" value="${esc((c.avoid || {}).tout || '')}"></label>
+    ${Object.keys(PHASES).map(k => `<label style="display:block;margin-top:8px">${esc(PHASES[k][0])}<input type="text" id="cy-av-${k}" value="${esc((c.avoid || {})[k] || '')}" placeholder="${k === 'premenstruelle' ? CL('Ex. : chocolat, café','E.g. chocolate, coffee') : ''}"></label>`).join('')}
     <h3>${CL('Mes observations','My observations')}</h3><p class="muted" style="font-size:14px">${CL('Ce que vous avez remarqué sur vous. L’appli vous le rappellera au bon moment.','What you have noticed about yourself. The app will remind you at the right time.')}</p>
     ${Object.keys(PHASES).map(k => `<label style="display:block;margin-top:8px">${esc(PHASES[k][0])}<textarea id="cy-obs-${k}" style="min-height:60px" placeholder="${k === 'premenstruelle' ? CL('Ex. : moins de sucre, migraines moins intenses','E.g. less sugar, less intense migraines') : ''}">${esc((c.obs || {})[k] || '')}</textarea></label>`).join('')}
     <button class="btn" id="cy-save" data-pid="${esc(id)}">${CL('Enregistrer','Save')}</button>`;
   $('#result').hidden = false; document.body.classList.add('sheet-open');
 }
 document.addEventListener('click', e => {
+  const cc = e.target.closest('[data-cyc]');
+  if (cc){ const now = !cc.classList.contains('on'); cc.classList.toggle('on', now); cc.setAttribute('aria-pressed', now); return; }
   const b = e.target.closest('[data-cycle], #cy-save'); if (!b) return;
   if (b.dataset.cycle) return cycleEditor(b.dataset.cycle);
   const p = people.find(x => x.id === b.dataset.pid); if (!p) return;
   const obs = {}; Object.keys(PHASES).forEach(k => { const v = $('#cy-obs-' + k).value.trim(); if (v) obs[k] = v; });
-  p.cycle = {start: $('#cy-start').value, len: +$('#cy-len').value || 28, dur: +$('#cy-dur').value || 5, manual: $('#cy-manual').value, obs};
+  const avoid = {}; ['tout', ...Object.keys(PHASES)].forEach(k => { const v = $('#cy-av-' + k).value.trim(); if (v) avoid[k] = v; });
+  const cond = [...document.querySelectorAll('[data-cyc].on')].map(x => x.dataset.cyc);
+  p.cycle = {start: $('#cy-start').value, len: +$('#cy-len').value || 28, dur: +$('#cy-dur').value || 5, manual: $('#cy-manual').value, obs, avoid, cond};
   savePeople(); $('#result').hidden = true; document.body.classList.remove('sheet-open'); renderPeople(); renderDay();
 });
 
@@ -729,32 +762,15 @@ function antiBlock(ev, m){
 /* ---------- À la place : alternatives plus douces ---------- */
 const RL = (f, e) => LANG === 'en' ? e : f;
 const FAM_GROUPS = {prot: ['Viandes','Poissons','Œufs et laitages','Légumineuses'], leg: ['Légumes'], fec: ['Céréales'], fruit: ['Fruits']};
-const RECIPES_URL = 'https://recettesanshistamine.fr/recettes.html';
-/* Famille de remplacement : une suggestion doit rester dans la même famille que l'aliment refusé
-   (on ne propose pas des herbes à la place d'une brioche). Sans équivalent dans la table : pas de suggestion. */
-function swapFamily(ev){
-  const c = (ev.cats || []).join(' '), t = norm(ev.title || '');
-  if (/en:(viennoiseries|sweet-pastries|brioches|cakes|biscuits|sweet-snacks|desserts|chocolates|confectioneries|pastries|breakfast-cereals|sweet-spreads|ice-creams)/.test(c)
-    || /brioche|viennoiserie|croissant|pain au chocolat|chocolatine|gateau|biscuit|cake|madeleine|muffin|cookie|patisserie|tarte|chocolat|bonbon|confiserie|pate a tartiner|glace|creme dessert|crepe|gaufre/.test(t)) return 'sucre';
-  if (/en:(sauces|condiments|dressings|spices|mayonnaises|mustards|ketchup)/.test(c) || /sauce|ketchup|mayonnaise|moutarde|vinaigrette|epice|assaisonnement/.test(t)) return 'cond';
-  if (/en:(beverages|drinks|juices|sodas|waters)/.test(c)) return 'boisson';
-  if (/en:(meals|prepared-meals|pizzas|sandwiches|soups|salads)/.test(c)) return 'plat';
-  const fam = typeof family === 'function' ? family(ev) : 'autre';
-  if (FAM_GROUPS[fam]) return fam;
-  /* Aliment brut saisi seul : on reste dans son propre groupe (une huile contre une autre huile, etc.) */
-  if (ev.source === 'aliment' && ev.foods && ev.foods.length === 1) return 'brut';
-  return 'autre';
-}
 function swapBlock(ev, m){
   if (ev.empty) return '';
   const w = personVerdict(ev, m).worst; if (w == null || w < 2) return '';
-  const fam = swapFamily(ev);
-  const groups = FAM_GROUPS[fam] || (fam === 'brut' ? [ev.foods[0].gid] : []);
+  const fam = typeof family === 'function' ? family(ev) : 'autre';
+  const groups = FAM_GROUPS[fam] || (ev.foods && ev.foods[0] ? [ev.foods[0].gid] : []);
   const own = new Set((ev.foods || []).map(f => f.id));
   const seed = [...(ev.title || '')].reduce((s, ch) => s * 31 + ch.charCodeAt(0) >>> 0, 7);
-  const g0 = (ev.foods && ev.foods[0] ? ev.foods[0].gid : '');
-  const alts = !groups.length ? [] : FOODS.filter(f => groups.includes(f.gid) && !own.has(f.id) && !(fam === 'prot' && /beurre|crème|creme|lait|huile|yaourt/i.test(f.id))
-      && !(fam === 'fec' && /levure|bicarbonate|germe|extrait/i.test(f.id)))
+  const g0 = ev.foods && ev.foods[0] ? ev.foods[0].gid : '';
+  const alts = FOODS.filter(f => groups.includes(f.gid) && !own.has(f.id) && !(fam === 'prot' && /beurre|crème|creme|lait|huile|yaourt/i.test(f.id)))
     .map(f => ({f, v: personVerdict(evaluate({title: f.n, rawFood: f, source: 'aliment'}), m).worst}))
     .filter(x => x.v != null && x.v <= 1)
     .sort((x, y) => (y.f.gid === g0) - (x.f.gid === g0) || x.v - y.v || (((seed ^ x.f.id.length * 2654435761) >>> 0) - ((seed ^ y.f.id.length * 2654435761) >>> 0)))
@@ -763,9 +779,9 @@ function swapBlock(ev, m){
   const canned = /en:canned|conserve|en:canned-foods/i.test((ev.cats || []).join(' ') + ' ' + norm(ev.title));
   let h = `<h3>${RL('À la place','Instead')}</h3><div class="soft">`;
   if (hist && (canned || ev.nova >= 3 || (ev.foods || []).some(f => /P|C|F/.test(f.t || '')))) h += `<p style="margin:4px 0">${RL('La version fraîche ou surgelée, cuisinée et mangée tout de suite, est souvent mieux tolérée.','The fresh or frozen version, cooked and eaten right away, is often better tolerated.')}</p>`;
-  if (alts.length) h += `<p style="margin:4px 0"><b>${RL('Équivalents qui vous conviennent mieux','Equivalents that suit you better')} :</b></p><div class="ichips">${alts.map(x => `<button class="ichip of" data-swap="${esc(x.f.id)}">${dot(x.v)} ${esc(x.f.n)}</button>`).join('')}</div>`;
+  if (alts.length) h += `<p style="margin:4px 0"><b>${RL('Aliments qui vous conviennent mieux','Foods that suit you better')} :</b></p><div class="ichips">${alts.map(x => `<button class="ichip of" data-swap="${esc(x.f.id)}">${dot(x.v)} ${esc(x.f.n)}</button>`).join('')}</div>`;
   if (ev.code) h += `<button class="btn alt" id="swap-search" data-cats="${esc((ev.cats || []).slice(-1)[0] || '')}" data-code="${esc(ev.code)}">${RL('Chercher des produits similaires mieux adaptés','Find similar products that suit me better')}</button><div id="swap-out"></div>`;
-  if (!alts.length) h += `<p style="margin:4px 0">${RL('Envie de la même chose, en version maison ?','Craving the same thing, homemade?')} <a href="${RECIPES_URL}" target="_blank" rel="noopener">${RL('Voir les idées recettes','See recipe ideas')}</a></p>`;
+  if (!alts.length && !ev.code) h += `<p class="muted" style="margin:4px 0">${RL('Pas d’alternative repérée dans la table pour l’instant.','No alternative found in the table yet.')}</p>`;
   return h + `</div>`;
 }
 async function swapSearch(btn){
@@ -1119,6 +1135,7 @@ function scanCue(){
 }
 async function lookup(code){
   scanCue(); track('scan-code-barres-' + (window.EXT ? EXT.u : 'a'));
+  { const m = memoGet(code); if (m && m.u === (window.EXT ? EXT.u : 'a')){ status(''); return showMemo(code, m); } }
   if (window.EXT && EXT.u !== 'a') return EXT.lookup(code);
   status(T('Recherche du produit…'));
   let p = null, offline = false;
@@ -1150,6 +1167,7 @@ async function lookup(code){
   status(''); remember(ev.title, code); renderResult(ev);
 }
 function notFound(code){
+  window.markPending(code, 'a');
   const NQ = (f, e) => LANG === 'en' ? e : f;
   $('#result-body').innerHTML = `<h2>${T('Produit inconnu')}</h2><div class="soft">${T('NOTFOUND', {c: esc(code)})}</div>
     <h3>${NQ('Chercher par son nom','Search by name')}</h3>
@@ -1305,6 +1323,15 @@ async function handleIngPhoto(f){
   $('#ing-panel').open = true;
   const ok = await ocr(f, $('#ing-text'), $('#ing-msg'));
   closeSheet();
+  const pf = pendingFresh();
+  if (ok && pf){
+    const en = LANG === 'en';
+    const m = {u: pf.u, title: pf.title || pf.name || (en ? 'Photographed product' : 'Produit photographié'), img: pf.img || pf.front || await thumbOf(f), text: $('#ing-text').value, d: Date.now()};
+    memoSave(pf.code, m); PENDING = null; track('produit-memorise');
+    showMemo(pf.code, m);
+    status(en ? 'Remembered: this product will be recognised at the next scan.' : 'Mémorisé : ce produit sera reconnu au prochain scan.');
+    return;
+  }
   if (ok) analyseIngredients();
   else if ($('#ing-msg').dataset.bad) photoHelp();
   else { try { $('#ing-panel').scrollIntoView({behavior: 'smooth', block: 'start'}); } catch(err){} }
@@ -1353,6 +1380,50 @@ async function takePhoto(target){
   } catch(e){ closeSnap(); input.click(); }
 }
 window.takePhoto = takePhoto;
+
+
+/* ---------- Mémoire du téléphone : un produit photographié une fois est reconnu ensuite ---------- */
+let PENDING = null;
+window.markPending = (code, u, title = '', img = '') => { if (code) PENDING = {code: String(code), u: u || (window.EXT ? EXT.u : 'a'), title, img, t: Date.now()}; };
+const pendingFresh = () => PENDING && Date.now() - PENDING.t < 30 * 60 * 1000 ? PENDING : null;
+const memoAll = () => store.get('memo_produits', {});
+function memoGet(code){ return memoAll()[String(code)] || null; }
+function memoSave(code, m){ const all = memoAll(); all[String(code)] = m; const ks = Object.keys(all); if (ks.length > 400) delete all[ks[0]]; store.set('memo_produits', all); }
+function memoForget(code){ const all = memoAll(); delete all[String(code)]; store.set('memo_produits', all); }
+window.memoForget = memoForget;
+function thumbOf(blob){
+  return new Promise(res => {
+    try {
+      const url = URL.createObjectURL(blob), im = new Image();
+      im.onload = () => { const k = 220 / Math.max(im.width, im.height), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.7)); };
+      im.onerror = () => res(''); im.src = url;
+    } catch(e){ res(''); }
+  });
+}
+function showMemo(code, m){
+  const en = LANG === 'en';
+  const when = new Date(m.d || Date.now()).toLocaleDateString(en ? 'en-GB' : 'fr-FR');
+  const sub = (m.b ? m.b + ' · ' : '') + (en ? 'Remembered on this phone (' + when + ')' : 'Mémorisé sur ce téléphone (' + when + ')');
+  if (m.u === 'a'){
+    renderResult(evaluate({code, title: m.title, subtitle: sub, img: m.img || '', text: m.text, addNums: additivesFromText(m.text), source: 'texte'}));
+  } else if (window.EXT && (m.u === 'c' || m.u === 'm') && EXT.analyse){
+    EXT.analyse({title: m.title, subtitle: sub, img: m.img || '', text: m.text, code, u: m.u});
+  } else if (window.MODE){
+    MODE.analyseText(m.u, m.text);
+  }
+  setTimeout(() => {
+    const body = $('#result-body'); if (!body || $('#result').hidden) return;
+    const d = document.createElement('div'); d.className = 'soft'; d.style.marginTop = '12px';
+    d.innerHTML = `${en ? 'This composition comes from your own photo.' : 'Cette composition vient de votre propre photo.'} <button class="link" data-memore="${esc(code)}">${en ? 'Take a new photo' : 'Reprendre la photo'}</button> · <button class="link" data-memodel="${esc(code)}">${en ? 'Forget this product' : 'Oublier ce produit'}</button>`;
+    body.appendChild(d);
+  }, 50);
+}
+document.addEventListener('click', e => {
+  const r = e.target.closest('[data-memore]'), x = e.target.closest('[data-memodel]');
+  if (r){ const m = memoGet(r.dataset.memore); window.markPending(r.dataset.memore, m && m.u, m && m.title, m && m.img); takePhoto('ing'); }
+  if (x){ memoForget(x.dataset.memodel); closeSheet(); status(LANG === 'en' ? 'Product forgotten.' : 'Produit oublié.'); }
+});
+
 /* ---------- Retrouver un produit par la photo de sa face avant ou par son nom ---------- */
 function frontInput(){
   let i = document.getElementById('front-photo');
@@ -1368,6 +1439,7 @@ async function handleFrontPhoto(f){
   busySheet(LANG === 'en' ? 'Reading the front of the pack' : 'Lecture du devant du paquet');
   const code = await barcodeFromImage(f);
   if (code){ closeSheet(); return lookup(code); }
+  const pf = pendingFresh(); if (pf){ pf.front = await thumbOf(f); }
   let q = '';
   try {
     if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
@@ -1378,6 +1450,7 @@ async function handleFrontPhoto(f){
     lines.sort((a, b) => b.h - a.h);
     q = lines.slice(0, 3).map(l => l.t.split(' ').filter(w => w.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 2).join(' ')).filter(Boolean).join(' ').split(' ').slice(0, 7).join(' ');
   } catch(e){}
+  if (pf && q && !pf.title) pf.name = q;
   openNameSearch(q, true);
 }
 function openNameSearch(q, auto){
@@ -1405,6 +1478,7 @@ function openNameSearch(q, auto){
   if (q) go();
 }
 window.openNameSearch = openNameSearch;
+window.appLookup = lookup;
 document.addEventListener('click', e => { const b = e.target.closest('[data-front]'); if (b){ e.preventDefault(); takePhoto('front'); } });
 
 $('#ing-photo-btn').addEventListener('click', () => takePhoto('ing'));
@@ -1598,7 +1672,8 @@ function renderShare(){
   h += `<div class="row"><input type="text" id="free-item" placeholder="${SL('Ex. : huile d’olive Émile Noël, fruitée','E.g. Émile Noël olive oil, fruity')}" aria-label="${SL('Ajouter un produit','Add a product')}"><button class="btn alt" id="free-add" style="width:auto;padding:0 18px;margin:0">${SL('Ajouter','Add')}</button></div>
     <label class="check"><input type="checkbox" id="share-avoid"><span>${SL('Joindre ce que j’évite (ma liste de sensibilités)','Include what I avoid (my sensitivities list)')}<small>${SL('À vous de choisir : ce sont des informations personnelles.','Your choice: this is personal information.')}</small></span></label>
     <label class="check"><input type="checkbox" id="share-taste" checked><span>${SL('Joindre mes goûts (j’aime, je n’aime pas)','Include my tastes (likes, dislikes)')}</span></label>
-    <button class="btn" id="share-go">${SL('Partager ma liste','Share my list')}</button><div id="share-out"></div>`;
+    <button class="btn" id="share-go">${SL('Partager ma liste','Share my list')}</button><div id="share-out"></div>
+    <button class="btn alt" data-kitopen="1">${SL('🧴 Partager aussi mon petit kit corps et maison','🧴 Also share my body & home kit')}</button>`;
   if (friends.length) h += `<h3>${SL('Listes reçues','Lists received')}</h3><ul class="table-list">` + friends.map((f, i) => `<li style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(f.n)}</b><button class="link" data-frdel="${i}">${SL('Retirer','Remove')}</button></div><p class="muted" style="margin:4px 0 0;font-size:14px">${esc((f.items || []).map(x => x.t + (x.b ? ' (' + x.b + ')' : '')).concat(f.free || []).join(' · '))}</p>${(f.avoid || []).length ? `<p style="margin:4px 0 0;font-size:14px"><b>${SL('Évite : ','Avoids: ')}</b>${esc(f.avoid.join(', '))}</p>` : ''}</li>`).join('') + '</ul>';
   box.innerHTML = h;
 }
@@ -1752,6 +1827,7 @@ const HICON = {
   carte: '<path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
   voyage: '<path d="M3 13l18-7-7 18-2.5-8.5z"/>',
   journee: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  kit: '<path d="M9 3h6v3H9zM7 6h10l1 4v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V10z"/><path d="M9 13h6"/>',
   sens: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   reagi: '<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16h.01"/>',
   lexique: '<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/>',
@@ -1767,6 +1843,7 @@ function renderHub(){
     ${tile('profil', HL('Mon profil','My profile'), esc(m.profiles.map(p => PROFILES[p].n).join(', ') || HL('Sans contrainte','No restrictions')))}
     ${tile('allergies', HL('Mes allergies','My allergies'), esc((m.allergies || []).length && window.EXT ? m.allergies.map(EXT.alLabel).join(', ') : HL('Arachide, lait, nickel, poussière…','Peanut, milk, nickel, dust…')))}
     ${tile('cycle', HL('Mon cycle','My cycle'), HL('Phase du cycle et observations','Cycle phase and observations'))}
+    ${tile('kit', HL('Mon petit kit corps et maison','My body & home kit'), HL('Mes produits sûrs, à partager ou retrouver ailleurs','My safe products, to share or find elsewhere'))}
     ${tile('sens', HL('Ma liste de sensibilités','My sensitivities'), HL('Ce à quoi je réagis','What I react to'))}
     ${tile('reagi', HL('J’ai réagi','I reacted'), HL('Ingrédients en commun','Shared ingredients'))}
     ${tile('journee', HL('Ma journée','My day'), HL('Bilan doux et repas suivant','Gentle summary and next meal'))}
@@ -1807,6 +1884,7 @@ document.addEventListener('click', e => {
   if (k === 'carte') return showShops('');
   if (k === 'journee') return goTo('scan', '#day');
   if (k === 'info') return goTo('info');
+  if (k === 'kit'){ if (window.EXT && EXT.openKit) EXT.openKit(); return; }
   if (k === 'sens'){ goTo('liste'); if (window.EXT) EXT.renderListe(); return; }
   if (k === 'reagi'){ goTo('reagi'); if (window.EXT) EXT.renderReagi(); return; }
   if (k === 'lexique'){ goTo('lexique'); if (window.EXT) EXT.renderLexique(); return; }

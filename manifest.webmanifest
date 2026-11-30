@@ -1,7 +1,7 @@
 {
   "name": "Juste une Assiette",
   "short_name": "Assiette",
-  "description": "Scanner doux et nuancé : histamine, additifs et qualité des aliments.",
+  "description": "Scanner, comprendre, choisir en douceur : allergies, intolérances, régimes, cosmétiques, maison, mode et animaux.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

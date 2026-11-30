@@ -255,6 +255,7 @@ function analyse({title, subtitle = '', img = '', text, code = '', u = univers, 
       pieces.map(x => x.es.length ? `<button class="ichip${x.me ? ' me' : x.es[0].off ? ' of' : ''}" data-lx="${x.es[0].id}">${esc(x.p)}</button>` : `<span class="ichip">${esc(x.p)}</span>`).join('') + `</div>`;
     h += `<div class="nuance">${L('Un ingrédient non trouvé dans la composition disponible ne veut pas dire « sans risque ». Une note officielle ne dit rien de votre sensibilité personnelle, et inversement.','An ingredient not found in the available list does not mean “risk-free”. An official flag says nothing about your personal sensitivity, and the other way round.')}</div>`;
     h += `<button class="btn react" data-react="1">${L("J'ai réagi à ce produit","I reacted to this product")}</button>`;
+    if (u === 'c' || u === 'm'){ lastKit = {u, code, t: title, b: String(subtitle || '').split(' · ').filter(z => !/Mémorisé|Remembered|hors ligne|offline/i.test(z)).join(' · '), img, ing: parse(text).map(x => norm(x).trim()).filter(Boolean).slice(0, 50)}; h += `<button class="btn alt" data-kitadd="1">${kitLabel()}</button>`; }
   }
   h += feedback(title, code);
   h += `<p class="source">${L('Sources : ','Sources: ')}${esc(L('règlement INCO (UE) 1169/2011 ; règlement cosmétique (CE) 1223/2009 et (UE) 2023/1545 ; règlement CLP (CE) 1272/2008 ; règlement détergents (CE) 648/2004. Données produit : Open Beauty Facts, Open Products Facts, Open Food Facts.','EU regulations 1169/2011 (food allergens), 1223/2009 and 2023/1545 (cosmetics), 1272/2008 (CLP), 648/2004 (detergents). Product data: Open Beauty Facts, Open Products Facts, Open Food Facts.'))}</p>`;
@@ -292,6 +293,7 @@ async function lookup(code){
   else if (!any && cacheAll[code]){ p = cacheAll[code]; any = true; }
   if (!any){ st.textContent = L("Pas de connexion pour l'instant. Vous pouvez photographier la liste d'ingrédients : l'analyse se fait sur le téléphone.","No connection right now. You can photograph the ingredient list: the analysis runs on the phone."); return; }
   if (!p){
+    if (window.markPending) window.markPending(code, univers);
     openSheet(`<h2>${L('Produit inconnu','Unknown product')}</h2><div class="soft">${L('Le code ','Code ')}${esc(code)}${L(" n'est pas encore dans les bases ouvertes. Les produits ménagers et cosmétiques y sont moins nombreux que l'alimentaire : la photo de la liste d'ingrédients est souvent le plus sûr."," is not in the open databases yet. Household and cosmetic products are fewer there than food: a photo of the ingredient list is often the surest way.")}</div><button class="btn" data-front="1">${L('📷 Retrouver le produit avec la photo du devant','📷 Find the product from a photo of the front')}</button><button class="btn alt" data-photo="1">${L('Photographier les ingrédients','Photograph the ingredients')}</button><p class="source">${L('Vous pouvez aussi ajouter ce produit sur openbeautyfacts.org ou openproductsfacts.org pour aider les suivants.','You can also add this product on openbeautyfacts.org or openproductsfacts.org to help others.')}</p>`);
     return;
   }
@@ -305,6 +307,7 @@ async function lookup(code){
     if (alt) return analyse({title, subtitle: p.brands || '', img: p.image_front_small_url || '', text: alt.text, code,
       note: L('La composition de ce format n’est pas encore dans la base. Celle affichée vient du même produit dans un autre format (« ', 'This size’s ingredients are not in the database yet. The ones shown come from the same product in another size (“') + alt.name + L(' »). Les formules changent parfois : en cas d’allergie, vérifiez l’emballage.', '”). Formulas sometimes change: if you have an allergy, check the pack.')});
   }
+  if (!text.trim() && window.markPending) window.markPending(code, univers, title + (p.brands && !norm(title).includes(norm(p.brands).trim()) ? ' · ' + p.brands : ''), p.image_front_small_url || '');
   analyse({title, subtitle: p.brands || '', img: p.image_front_small_url || '', text, code});
 }
 /* Même produit, autre contenance : on cherche une fiche voisine qui a la composition */
@@ -339,6 +342,83 @@ function analyseText(text){
   if ('vn'.includes(univers) && window.MODE) return MODE.analyseText(univers, text);
   analyse({title: L("Liste d'ingrédients","Ingredient list"), subtitle: L('Analyse du texte','Text analysis'), text});
 }
+
+
+/* ---------- Mon petit kit corps et maison : mes produits sûrs, à partager ou à retrouver ailleurs ---------- */
+let lastKit = null;
+const kitAll = () => store.get('kit', {c: [], m: []});
+const kitHas = k => k && kitAll()[k.u].some(x => (x.code && x.code === k.code) || x.t === k.t);
+const kitLabel = () => kitHas(lastKit) ? L('✓ Dans mon petit kit (retirer)','✓ In my kit (remove)') : (lastKit && lastKit.u === 'm' ? L('🧽 Ajouter à mon petit kit maison','🧽 Add to my home kit') : L('🧴 Ajouter à mon petit kit corps','🧴 Add to my body kit'));
+function kitToggle(){
+  if (!lastKit) return;
+  const all = kitAll(), list = all[lastKit.u];
+  if (kitHas(lastKit)) all[lastKit.u] = list.filter(x => !((x.code && x.code === lastKit.code) || x.t === lastKit.t));
+  else list.unshift(lastKit);
+  store.set('kit', all);
+  if (window.track) window.track('kit-modifie');
+}
+const COUNTRIES = [['world', L('Partout','Everywhere')], ['france','France'], ['belgium', L('Belgique','Belgium')], ['switzerland', L('Suisse','Switzerland')], ['spain', L('Espagne','Spain')], ['italy', L('Italie','Italy')], ['portugal','Portugal'], ['germany', L('Allemagne','Germany')], ['netherlands', L('Pays-Bas','Netherlands')], ['united-kingdom', L('Royaume-Uni','United Kingdom')], ['ireland', L('Irlande','Ireland')], ['united-states', L('États-Unis','United States')], ['canada','Canada']];
+function openKit(){
+  const all = kitAll();
+  const sec = (u, name, emptyTxt) => `<h3>${name}</h3>` + (all[u].length ? '<ul class="table-list">' + all[u].map((x, i) => `<li style="display:block"><div style="display:flex;gap:10px;align-items:center">${x.img ? `<img src="${esc(x.img)}" alt="" style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff">` : ''}<span style="flex:1"><b>${esc(x.t)}</b>${x.b ? `<br><small class="muted">${esc(x.b)}</small>` : ''}</span></div><div style="display:flex;gap:14px;margin-top:6px"><button class="link" data-kitsim="${u}:${i}">${L('Trouver un équivalent','Find an equivalent')}</button><button class="link" data-kitrm="${u}:${i}">${L('Retirer','Remove')}</button></div></li>`).join('') + '</ul>' : `<p class="muted" style="font-size:14px">${emptyTxt}</p>`);
+  openSheet(`<h2>${L('Mon petit kit corps et maison','My body & home kit')}</h2>
+    <p class="lead">${L('Vos produits habituels qui vous conviennent. Partagez-les avant un séjour chez quelqu’un, ou retrouvez des produits à la composition proche quand vous êtes ailleurs.','Your usual products that suit you. Share them before staying with someone, or find products with a similar composition when you are elsewhere.')}</p>
+    ${sec('c', L('🧴 Kit corps','🧴 Body kit'), L('Vide pour l’instant. Après un scan dans l’univers Corps, touchez « Ajouter à mon petit kit corps ».','Empty for now. After a scan in Body, tap “Add to my body kit”.'))}
+    ${sec('m', L('🧽 Kit maison','🧽 Home kit'), L('Vide pour l’instant. Après un scan dans l’univers Maison, touchez « Ajouter à mon petit kit maison ».','Empty for now. After a scan in Home, tap “Add to my home kit”.'))}
+    <label class="check"><input type="checkbox" id="kit-sens"><span>${L('Joindre ce à quoi je réagis (ma liste de sensibilités)','Include what I react to (my sensitivities)')}</span></label>
+    <button class="btn" data-kitshare="1">${L('Partager mon petit kit','Share my kit')}</button><div id="kit-out"></div>`);
+}
+function kitShareText(withSens){
+  const all = kitAll(), lines = [L('Mon petit kit : les produits qui me conviennent','My kit: the products that suit me')];
+  const add = (u, name) => { if (all[u].length){ lines.push('', name); all[u].forEach(x => lines.push('- ' + x.t + (x.b ? ' (' + x.b + ')' : ''))); } };
+  add('c', L('Pour me laver et prendre soin de moi :','To wash and care for myself:'));
+  add('m', L('Pour la maison :','For the home:'));
+  if (withSens && mine.length){ lines.push('', L('Ce à quoi je réagis : ','What I react to: ') + mine.map(mineLabel).join(', ')); }
+  lines.push('', L('Merci de votre attention 💚 Avec l’appli Juste une Assiette, on peut vérifier un produit en scannant son code-barres : ','Thank you for your care 💚 With the Juste une Assiette app, you can check a product by scanning its barcode: ') + 'https://app.recettesanshistamine.fr');
+  return lines.join('\n');
+}
+async function kitSimilar(u, i, country){
+  const x = kitAll()[u][i]; if (!x) return;
+  const host = u === 'c' ? 'https://world.openbeautyfacts.org' : 'https://world.openproductsfacts.org';
+  openSheet(`<h2>${L('Un équivalent à ','An equivalent to ')}${esc(x.t)}</h2>
+    <label style="display:block;margin:8px 0">${L('Où êtes-vous ?','Where are you?')} <select id="kit-country" style="font:inherit;padding:8px;border-radius:10px">${COUNTRIES.map(([k, n]) => `<option value="${k}"${k === (country || 'world') ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    <div id="kit-sim"><p class="muted">${L('Recherche des produits de la même famille…','Looking for products of the same kind…')}</p></div>`);
+  $('#kit-country').addEventListener('change', ev => kitSimilar(u, i, ev.target.value));
+  const out = $('#kit-sim');
+  try {
+    let cats = x.cats;
+    if (!cats && x.code){ const r = await fetch(host + '/api/v2/product/' + encodeURIComponent(x.code) + '.json?fields=categories_tags'); const j = await r.json(); cats = (j.product && j.product.categories_tags) || []; const all = kitAll(); if (all[u][i]) { all[u][i].cats = cats; store.set('kit', all); } }
+    if (!cats || !cats.length){ out.innerHTML = `<p class="muted">${L('La famille de ce produit n’est pas renseignée dans la base : impossible de chercher un équivalent automatiquement. Scannez sur place un produit qui vous tente : l’appli vous dira s’il contient ce à quoi vous réagissez.','This product’s category is not in the database, so no automatic search is possible. Scan a product that tempts you where you are: the app will tell you whether it contains what you react to.')}</p>`; return; }
+    const cat = cats[cats.length - 1];
+    const c = country && country !== 'world' ? '&countries_tags=en:' + country : '';
+    const r = await fetch(host + '/api/v2/search?categories_tags=' + encodeURIComponent(cat) + c + '&page_size=80&fields=code,product_name,product_name_fr,brands,ingredients_text,ingredients_text_fr,image_front_small_url');
+    const j = await r.json();
+    const mineSet = new Set(x.ing);
+    let excluded = 0;
+    const res = (j.products || []).filter(p => p.code !== x.code).map(p => {
+      const t = p.ingredients_text_fr || p.ingredients_text || ''; if (t.length < 15) return null;
+      if (mineHit(norm(t)).length || allergyDirect(t).length){ excluded++; return null; }
+      const ing = new Set(parse(t).map(z => norm(z).trim()).filter(Boolean));
+      const inter = [...ing].filter(z => mineSet.has(z)).length, uni = new Set([...ing, ...mineSet]).size || 1;
+      return {p, score: Math.round(inter / uni * 100)};
+    }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 8);
+    out.innerHTML = res.length ? `<p class="muted" style="font-size:14px">${L('Classés du plus proche au moins proche, d’après les ingrédients en commun. Ceux qui contiennent ce que vous avez noté (Ma liste, Mes allergies) sont écartés','Ranked from closest to least close, by shared ingredients. Those containing what you noted (My list, My allergies) are left out')}${excluded ? ' (' + excluded + ')' : ''}.</p><ul class="xlist">` + res.map(({p, score}) => `<li><button class="link" data-kitcode="${u}:${esc(p.code)}" style="text-align:left;display:flex;gap:10px;align-items:center">${p.image_front_small_url ? `<img src="${esc(p.image_front_small_url)}" alt="" style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff">` : ''}<span>${esc(p.product_name_fr || p.product_name || p.code)}<br><small class="muted">${esc(p.brands || '')} · ${score} % ${L('d’ingrédients en commun','shared ingredients')}</small></span></button></li>`).join('') + '</ul>'
+      : `<p class="muted">${L('Aucun produit de la même famille avec une composition connue ici. Essayez « Partout », ou scannez sur place les produits qui vous tentent.','No product of the same kind with a known composition here. Try “Everywhere”, or scan products that tempt you on the spot.')}</p>`;
+  } catch(err){ out.innerHTML = `<p class="muted">${L('Pas de connexion pour chercher.','No connection to search.')}</p>`; }
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-kitadd],[data-kitrm],[data-kitsim],[data-kitshare],[data-kitcode],[data-kitopen]'); if (!b) return;
+  if (b.dataset.kitopen){ openKit(); return; }
+  if (b.dataset.kitcode){ const [u, code] = b.dataset.kitcode.split(':'); if (univers !== u) setU(u); (window.appLookup || lookup)(code); return; }
+  if (b.dataset.kitadd){ kitToggle(); b.textContent = kitLabel(); return; }
+  if (b.dataset.kitrm){ const [u, i] = b.dataset.kitrm.split(':'); const all = kitAll(); all[u].splice(+i, 1); store.set('kit', all); openKit(); return; }
+  if (b.dataset.kitsim){ const [u, i] = b.dataset.kitsim.split(':'); kitSimilar(u, +i); return; }
+  if (b.dataset.kitshare){
+    const txt = kitShareText($('#kit-sens') && $('#kit-sens').checked);
+    const show = () => { $('#kit-out').innerHTML = '<textarea readonly style="margin-top:10px;min-height:180px;width:100%"></textarea><p class="muted" style="font-size:14px">' + L('Copiez ce texte et envoyez-le par message.','Copy this text and send it by message.') + '</p>'; $('#kit-out textarea').value = txt; };
+    if (navigator.share) navigator.share({title: L('Mon petit kit','My kit'), text: txt}).catch(show); else show();
+  }
+});
 
 /* ---------- Bloc ajouté aux résultats de l'Assiette ---------- */
 function foodBlock(ev){
@@ -493,7 +573,7 @@ document.addEventListener('click', e => {
   if (b.dataset.rm != null){ mine.splice(+b.dataset.rm, 1); saveMine(); renderListe(); return; }
   if (b.dataset.rr != null){ reacts.splice(+b.dataset.rr, 1); saveReacts(); renderReagi(); return; }
   if (b.dataset.lf){ lf = b.dataset.lf; renderLexique(); return; }
-  if (b.dataset.xcode){ lookup(b.dataset.xcode); return; }
+  if (b.dataset.xcode){ (window.appLookup || lookup)(b.dataset.xcode); return; }
   if (b.id === 'cpsum'){ const s = $('#v-reagi').dataset.sum; const fb = () => { $('#cpout').innerHTML = '<textarea readonly style="margin-top:10px;min-height:160px"></textarea>'; const ta = $('#cpout textarea'); ta.value = s; ta.select(); };
     try { navigator.clipboard.writeText(s).then(() => { b.textContent = L('Copié','Copied'); }, fb); } catch(err){ fb(); } return; }
   if (b.dataset.tab === 'liste') renderListe();
@@ -518,7 +598,7 @@ if (info) info.insertAdjacentHTML('afterend', `<h3 id="mentions">${L('Mentions l
 <p><b>${L('Services tiers','Third-party services')}</b> : ${L("pour fonctionner, votre téléphone contacte directement les bases ouvertes Open Food Facts, Open Beauty Facts et Open Products Facts (seul le code-barres est transmis), ainsi que les services qui fournissent les outils de lecture et les polices (jsDelivr, unpkg, Google Fonts). Comme pour tout site, ils voient l'adresse IP de connexion.","to work, your phone directly contacts the open databases Open Food Facts, Open Beauty Facts and Open Products Facts (only the barcode is sent), and the services providing reading tools and fonts (jsDelivr, unpkg, Google Fonts). As with any website, they see the connection's IP address.")}</p>
 <p><b>${L('Vos droits','Your rights')}</b> : ${L("l'éditrice ne détient aucune donnée vous concernant. Pour toute question : ","the publisher holds no data about you. For any question: ")}${esc(EDITEUR.email)}. ${L('Vous pouvez aussi saisir la CNIL (cnil.fr).','You can also contact the CNIL (cnil.fr).')}</p>
 <p><b>${L('Santé et responsabilité','Health and responsibility')}</b> : ${L("Juste une Assiette donne une information générale, d'après les sources citées. Ce n'est pas un dispositif médical : elle ne pose aucun diagnostic et ne remplace ni un médecin, ni un traitement. Les données des bases ouvertes peuvent contenir des erreurs : l'étiquette du produit fait foi. Chacun reste maître de ses choix.","Juste une Assiette gives general information, based on the cited sources. It is not a medical device: it makes no diagnosis and replaces neither a doctor nor a treatment. Open-database data may contain errors: the product label prevails. Everyone stays in charge of their choices.")}</p>
-<p><b>${L('Propriété et licences','Ownership and licences')}</b> : ${L('textes, logo et conception © ','texts, logo and design © ')}${esc(EDITEUR.nom)}. ${L('Données produits : Open Food Facts, Open Beauty Facts, Open Products Facts, sous licence ODbL. Classements histamine : liste SIGHI.','Product data: Open Food Facts, Open Beauty Facts, Open Products Facts, under the ODbL licence. Histamine ratings: SIGHI list.')}</p>
+<p><b>${L('Propriété et licences','Ownership and licences')}</b> : ${L('code, textes, fiches, logo et conception © 2026 ','code, texts, sheets, logo and design © 2026 ')}${esc(EDITEUR.nom)}, ${L('tous droits réservés. Toute reproduction, même partielle, est interdite sans autorisation écrite.','all rights reserved. Any reproduction, even partial, is prohibited without written permission.')} ${L('Données produits : Open Food Facts, Open Beauty Facts, Open Products Facts, sous licence ODbL. Classements histamine : liste SIGHI.','Product data: Open Food Facts, Open Beauty Facts, Open Products Facts, under the ODbL licence. Histamine ratings: SIGHI list.')}</p>
 <button class="btn alt" id="wipe">${L('Effacer toutes mes données de ce téléphone','Delete all my data from this phone')}</button><p id="wipe-msg" class="muted" style="font-size:14px"></p>
 </div>`);
 document.addEventListener('click', e => {
@@ -538,6 +618,6 @@ function dayIngredient(){
   const d = new Date(), seed = d.getFullYear() * 1000 + Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
   return D[seed % D.length];
 }
-window.EXT = {get u(){ return univers; }, mouldGuide, AL, AG, alById, alLabel, allergyCheck, allergyBox, allergyDirect, lookup, analyseText, foodBlock, mineLabels: () => mine.map(mineLabel), renderListe, renderReagi, renderLexique, fiche, dayIngredient};
+window.EXT = {get u(){ return univers; }, analyse, openKit, mouldGuide, AL, AG, alById, alLabel, allergyCheck, allergyBox, allergyDirect, lookup, analyseText, foodBlock, mineLabels: () => mine.map(mineLabel), renderListe, renderReagi, renderLexique, fiche, dayIngredient};
 setU(univers);
 })();

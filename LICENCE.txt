@@ -1,0 +1,18 @@
+Juste une Assiette
+© 2026 Johanne Salerne — tous droits réservés.
+
+Le code source, les textes, les fiches, le lexique, le logo, l'identité visuelle
+et la conception de l'application Juste une Assiette (https://app.recettesanshistamine.fr)
+sont la propriété de Johanne Salerne.
+
+Toute reproduction, représentation, adaptation ou réutilisation, totale ou partielle,
+est interdite sans autorisation écrite préalable de l'autrice (Code de la propriété
+intellectuelle, articles L111-1, L122-4 et L335-2).
+
+La publication de ce code sur GitHub est faite uniquement pour l'hébergement
+de l'application. Elle ne vaut ni licence ni autorisation d'utilisation.
+
+Données produits : Open Food Facts, Open Beauty Facts, Open Products Facts et
+Open Pet Food Facts, sous licence ODbL, propriété de leurs contributeurs.
+
+Contact : justeuneassiette@gmail.com

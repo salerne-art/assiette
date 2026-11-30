@@ -188,7 +188,7 @@ window.PROFILES = {
   diabete: {n:"Diabète", kind:"info", d:"Les glucides par portion, clairement. Aucun calcul de dose : on suit les conseils de son équipe soignante."},
   fer: {n:"Carence en fer", kind:"fer", d:"Fer héminique ou non, et ce qui aide ou freine son absorption. Simple repère : suivez les conseils de votre médecin."},
   anti: {n:"Alimentation anti-inflammatoire", kind:"nut", d:"Ce qui soutient (oméga-3, légumes, fruits colorés, légumineuses, huile d’olive) et ce qui est à limiter (sucres, charcuterie, ultra-transformé)."},
-  cycle: {n:"Cycle menstruel", kind:"cycle", d:"Repères doux selon la phase du cycle, et vos propres observations. Rien de médical."},
+  cycle: {n:"Cycle menstruel", kind:"cycle", d:"Repères doux selon la phase du cycle, adaptés au SOPK ou au syndrome prémenstruel, et ce que vous voulez éviter à chaque période. Rien de médical."},
   tsa: {n:"TSA, sensibilités sensorielles", kind:"sens", d:"Aliments sûrs, textures aimées ou refusées. Sans jugement : chacun son rythme."},
   libre: {n:"Sans contrainte", kind:"none", d:"Seule la jauge qualité s'affiche."}
 };
