@@ -1563,6 +1563,27 @@ document.querySelectorAll('[data-dictate]').forEach(btn => {
   });
 });
 
+/* ---------- Analyse à la voix : 4e façon d'analyser, visible sur l'écran principal ---------- */
+(function(){
+  const btn = $('#voice-btn'); if (!btn) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR){ btn.hidden = true; return; }
+  btn.addEventListener('click', () => {
+    const r = new SR(); r.lang = LANG === 'en' ? 'en-GB' : 'fr-FR'; r.interimResults = false;
+    const st = $('#scan-status'); st.textContent = LANG === 'en' ? 'Listening… say a food, a product or its ingredients.' : 'Je vous écoute… dites un aliment, un produit ou ses ingrédients.';
+    btn.classList.add('on'); let ok = false;
+    r.onresult = ev => {
+      ok = true; const t = ev.results[0][0].transcript;
+      $('#ing-panel').open = true; $('#ing-text').value = t;
+      st.textContent = (LANG === 'en' ? 'Heard: ' : 'Entendu : ') + t;
+      track('voix-analyse'); $('#ing-go').click();
+    };
+    r.onerror = () => { st.textContent = LANG === 'en' ? 'I did not catch that. Try again, or type it.' : 'Je n’ai pas bien entendu. Réessayez, ou écrivez-le.'; };
+    r.onend = () => { btn.classList.remove('on'); if (!ok && !st.textContent.includes('entendu') && !st.textContent.includes('catch')) st.textContent = ''; };
+    try { r.start(); } catch(e){ btn.classList.remove('on'); }
+  });
+})();
+
 /* ---------- Recherche d'aliments frais ---------- */
 function renderSearch(){
   const q = norm($('#search').value).trim();
@@ -1862,7 +1883,8 @@ const HICON = {
   mentions: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
   statut: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>',
   assiette: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M4 4l3 3"/>',
-  carnet: '<path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z"/><path d="M9 3v18M12 8h4M12 12h4"/>'
+  carnet: '<path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z"/><path d="M9 3v18M12 8h4M12 12h4"/>',
+  effacer: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'
 };
 const tile = (k, t, s) => `<button class="hubtile" data-hub="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${HICON[k]}</svg><b>${t}</b><small>${s}</small></button>`;
 
@@ -1897,6 +1919,7 @@ function renderHub(){
     ${tile('statut', HL('Mon statut','My status'), esc(MEMBRE.libelle()))}
     ${tile('contact', HL('Nous contacter','Contact us'), HL('Une question, un avis, une idée','A question, feedback, an idea'))}
     ${tile('mentions', HL('Mentions légales','Legal notice'), HL('Éditrice, données, confidentialité','Publisher, data, privacy'))}
+    ${tile('effacer', HL('Effacer mes données','Delete my data'), HL('Tout ce qui est sur ce téléphone','Everything on this phone'))}
   </div>
   <h3>${HL('Moi','Me')}</h3><div class="hubgrid">
     ${tile('profil', HL('Mon profil','My profile'), esc(m.profiles.map(p => PROFILES[p].n).join(', ') || HL('Sans contrainte','No restrictions')))}
@@ -1947,6 +1970,7 @@ document.addEventListener('click', e => {
   if (k === 'contact'){ location.href = 'mailto:' + (window.CONTACT_EMAIL || 'justeuneassiette@gmail.com') + '?subject=' + encodeURIComponent(HL('Contact Juste une Assiette','Contact Juste une Assiette')); return; }
   if (k === 'mentions') return goTo('info', '#mentions');
   if (k === 'statut') return MEMBRE.fiche();
+  if (k === 'effacer') return ficheEffacer();
   if (k === 'carnet') return carnetFiche();
   if (k === 'assiette') return $('#result-body') && (($('#result-body').innerHTML = `<h2>${HL('Scanner l’assiette','Scan the plate')}</h2><div class="soft">${HL('Bientôt : photographiez un plat ou un menu pour une estimation selon vos profils. Fonction de l’Accès total.','Coming soon: photograph a dish or a menu for an estimate based on your profiles. A Full access feature.')}</div>`), ($('#result').hidden = false), document.body.classList.add('sheet-open'));
   if (k === 'partage') return goTo('table', '#partage');
@@ -2382,6 +2406,36 @@ document.addEventListener('click', async e => {
   if (b.dataset.mt === 'choisir' && window._mtRes){ store.set('meteo_lieu', window._mtRes[+b.dataset.i]); track('meteo-ville'); await meteoMaj(true); carnetFiche(window._cbJour); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'mt-rappels') store.set('meteo_rappels', e.target.checked); });
+
+
+/* ---------- Effacer mes données : visible dans le Menu ----------
+   Garde seulement le statut Membre payé et le compteur des analyses d'essai (pas des données personnelles). */
+function effacerDonnees(){
+  const garder = {};
+  ['membre', 'essai_usage'].forEach(k => { try { const v = localStorage.getItem(k); if (v != null) garder[k] = v; } catch(e){} });
+  try { localStorage.clear(); } catch(e){}
+  Object.keys(garder).forEach(k => { try { localStorage.setItem(k, garder[k]); } catch(e){} });
+}
+window.effacerDonnees = effacerDonnees;
+function ficheEffacer(){
+  const carnetN = Object.keys(store.get('carnet', {})).length, membre = window.MEMBRE && MEMBRE.niveau() !== 'gratuit';
+  $('#result-body').innerHTML = `<h2>${HL('Effacer mes données','Delete my data')}</h2>
+  <p>${HL('Tout ce que vous avez saisi est enregistré uniquement sur ce téléphone. Vous pouvez l’effacer à tout moment.','Everything you entered is stored only on this phone. You can delete it at any time.')}</p>
+  <div class="soft"><p style="margin:0 0 4px"><b>${HL('Sera effacé','Will be deleted')}</b></p><p style="margin:0">${HL('Profils et personnes de la tablée, allergies, listes, produits de confiance, journée, carnet de bien-être et météo, panier, cycle, goûts, historique des scans, réglages.','Profiles and table members, allergies, lists, trusted products, day, wellbeing journal and weather, basket, cycle, tastes, scan history, settings.')}</p></div>
+  ${membre ? `<div class="soft"><p style="margin:0">${HL('Votre statut Membre est conservé : vous ne perdez pas ce que vous avez payé.','Your Member status is kept: you do not lose what you paid for.')}</p></div>` : ''}
+  ${carnetN ? `<div class="soft" style="border:1.5px solid var(--deep)"><p style="margin:0 0 8px">${HL('Votre carnet contient ' + carnetN + ' journées. Pensez à le sauvegarder avant, si vous voulez le garder.','Your journal holds ' + carnetN + ' days. Back it up first if you want to keep it.')}</p><button class="btn alt" data-hub="carnet">${HL('Ouvrir mon carnet pour le sauvegarder','Open my journal to back it up')}</button></div>` : ''}
+  <button class="btn" id="eff-go" style="background:var(--rouge);border-color:var(--rouge)">${HL('Effacer toutes mes données de ce téléphone','Delete all my data from this phone')}</button>
+  <p id="eff-msg" class="muted" aria-live="polite"></p>`;
+  $('#result').hidden = false; document.body.classList.add('sheet-open');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('#eff-go'); if (!b) return;
+  if (!b.dataset.sure){ b.dataset.sure = '1'; b.textContent = HL('Confirmer : tout effacer','Confirm: delete everything'); $('#eff-msg').textContent = HL('Touchez à nouveau pour confirmer. Cette action ne peut pas être annulée.','Tap again to confirm. This cannot be undone.'); return; }
+  effacerDonnees(); track('donnees-effacees');
+  try { caches.keys().then(k => k.forEach(n => caches.delete(n))); } catch(err){}
+  $('#eff-msg').textContent = HL('Tout est effacé. L’appli va redémarrer.','Everything is deleted. The app will restart.');
+  setTimeout(() => location.reload(), 1200);
+});
 
 function start(){
   $('#welcome').hidden = true;

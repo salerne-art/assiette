@@ -342,6 +342,7 @@ const PAGE_EN = [
   ['#scan-btn', 'Scan a barcode'],
   ['#code', 'Or type the barcode number', 'placeholder'],
   ['#t-ingphoto', 'Photograph the ingredients list'],
+  ['#t-voice', '🎤 Say a food or the ingredients'],
   ['#ing-panel summary', 'Type or dictate ingredients'],
   ['#ing-text', 'E.g.: wheat flour, sugar, cocoa butter, emulsifier E322, flavouring…', 'placeholder'],
   ['#ing-go', 'Analyse'],
