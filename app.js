@@ -1970,7 +1970,7 @@ function renderHub(){
     ${membreVisible() ? tile('carnet', HL('Mon carnet de bien-être','My wellbeing journal'), HL('Repas, sensations, statistiques','Meals, feelings, statistics')) : ''}
   </div>
   <h3>${HL('À plusieurs','Together')}</h3><div class="hubgrid">
-    ${tile('table', HL('Ma tablée','My table'), HL('Le foyer et les invités','Household and guests'))}
+    ${tile('table', HL('Mes invités','My guests'), HL('Famille et amis','Family and friends'))}
     ${tile('panier', HL('Mon panier','My basket'), HL('Les courses de la tablée','The table’s shopping'))}
     ${tile('courses', HL('Courses de mes recettes','My recipes’ shopping'), HL('Avec mes produits de confiance','With my trusted products'))}
     ${ABONNEMENT.montrerTotal ? tile('assiette', HL('Scanner l’assiette','Scan the plate'), HL('Accès total · bientôt','Full access · coming soon')) : ''}
@@ -1992,7 +1992,7 @@ function renderHub(){
 function goTo(tab, sel){
   $('#result').hidden = true; document.body.classList.remove('sheet-open');
   show(tab);
-  if (sel){ const el = $(sel); if (el){ if (el.tagName === 'DETAILS') el.open = true; setTimeout(() => el.scrollIntoView({behavior: 'smooth', block: 'start'}), 60); } }
+  if (sel){ const el = $(sel); if (el){ if (el.tagName === 'DETAILS') el.open = true; let pd = el.parentElement && el.parentElement.closest('details'); while (pd){ pd.open = true; pd = pd.parentElement && pd.parentElement.closest('details'); } setTimeout(() => el.scrollIntoView({behavior: 'smooth', block: 'start'}), 60); } }
   else window.scrollTo({top: 0});
 }
 document.addEventListener('click', e => {
@@ -2002,7 +2002,7 @@ document.addEventListener('click', e => {
   if (k === 'profil') return openProfile();
   if (k === 'allergies'){ if (!m.profiles.includes('allergies')){ m.profiles.push('allergies'); savePeople(); renderPeople(); renderProfileBar(); } return allergyEditor(m.id); }
   if (k === 'cycle'){ if (!m.profiles.includes('cycle')){ m.profiles.push('cycle'); savePeople(); renderPeople(); renderProfileBar(); } return cycleEditor(m.id); }
-  if (k === 'table') return goTo('table');
+  if (k === 'table') return goTo('table', '#invites');
   if (k === 'panier') return goTo('table', '#panier');
   if (k === 'courses') return renderRecipeLists();
   if (k === 'contact'){ location.href = 'mailto:' + (window.CONTACT_EMAIL || 'justeuneassiette@gmail.com') + '?subject=' + encodeURIComponent(HL('Contact Juste une Assiette','Contact Juste une Assiette')); return; }
@@ -2029,7 +2029,11 @@ function profileChecks(name, sel){
 }
 function renderPeople(){
   setTimeout(renderBasket); setTimeout(renderShare); setTimeout(renderTrip);
-  $('#people').innerHTML = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${(p.profiles || []).includes('additifs') ? `<button class="link" data-addf="${esc(p.id)}">${DQ('Additifs','Additives')}</button>` : ''}${hasKid(p) ? `<button class="link" data-kid="${esc(p.id)}">${KQ('Petite enfance','Early childhood')}</button>` : ''}${(p.profiles || []).filter(k => RESTR[k]).map(k => `<button class="link" data-restr="${esc(p.id)}|${k}">${esc(RWHO[k])}</button>`).join('')}${(p.profiles || []).includes('allergies') ? `<button class="link" data-allerg="${esc(p.id)}">${AL_('Allergies','Allergies')}</button>` : ''}<button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasCycle(p) ? `<button class="link" data-cycle="${esc(p.id)}">${CL('Cycle','Cycle')}</button>` : ''}${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`).join('');
+  const lignes = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${(p.profiles || []).includes('additifs') ? `<button class="link" data-addf="${esc(p.id)}">${DQ('Additifs','Additives')}</button>` : ''}${hasKid(p) ? `<button class="link" data-kid="${esc(p.id)}">${KQ('Petite enfance','Early childhood')}</button>` : ''}${(p.profiles || []).filter(k => RESTR[k]).map(k => `<button class="link" data-restr="${esc(p.id)}|${k}">${esc(RWHO[k])}</button>`).join('')}${(p.profiles || []).includes('allergies') ? `<button class="link" data-allerg="${esc(p.id)}">${AL_('Allergies','Allergies')}</button>` : ''}<button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasCycle(p) ? `<button class="link" data-cycle="${esc(p.id)}">${CL('Cycle','Cycle')}</button>` : ''}${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`);
+  const PI = (f, e) => LANG === 'en' ? e : f;
+  $('#me-row').innerHTML = lignes[0] || '';
+  $('#people').innerHTML = lignes.slice(1).join('') || `<li class="soft">${PI('Aucun invité pour l’instant. Ajoutez un membre de la famille ou un ami ci-dessous.','No guests yet. Add a family member or a friend below.')}</li>`;
+  const ib = $('#invites-btn'); if (ib) ib.textContent = PI('Mes invités', 'My guests') + (people.length > 1 ? ' (' + (people.length - 1) + ')' : '');
 }
 $('#people').addEventListener('click', e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
@@ -2040,7 +2044,7 @@ $('#person-form').addEventListener('submit', e => {
   const name = $('#person-name').value.trim(); if (!name) return;
   const profiles = [...document.querySelectorAll('[name=newp]:checked')].map(x => x.value).filter(x => x !== 'libre');
   const np = {id: 'p' + Date.now(), name, profiles}; people.push(np); savePeople(); setTimeout(() => { askAllergies(np); if (!document.querySelector('#al-save')) askRestr(np); if (!document.querySelector('#al-save, #rs-save')) askKid(np); if (!document.querySelector('#al-save, #rs-save, #k-save')) askAdditif(np); }, 50);
-  e.target.reset(); renderPeople(); $('#me-msg').textContent = T('{n} rejoint la tablée.', {n: name});
+  e.target.reset(); renderPeople(); $('#me-msg').textContent = (LANG === 'en' ? name + ' is now one of your guests.' : name + ' fait partie de vos invités.');
 });
 $('#me-form').addEventListener('submit', e => {
   e.preventDefault();

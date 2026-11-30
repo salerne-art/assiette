@@ -2,7 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<style>html{background:#faf6ee}@media (prefers-color-scheme:dark){html{background:#141a16}}</style>
+<style>html{background:#faf6ee}@media (prefers-color-scheme:dark){html{background:#141a16}}#invites>summary.btn{list-style:none;display:block;text-align:center;margin:14px 0}#invites>summary.btn::-webkit-details-marker{display:none}#me-row{list-style:none;padding:0}
+</style>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Juste une Assiette</title>
 <meta name="theme-color" content="#a8bf9f">
@@ -108,7 +109,7 @@ a.btn{text-decoration:none}
 #result-close{position:sticky;top:0;margin-left:auto;display:block;border:0;background:var(--band);color:var(--ink);border-radius:22px;padding:10px 18px;font:800 15px Nunito,sans-serif;cursor:pointer;min-height:44px}
 .rhead{display:flex;gap:14px;align-items:center;margin:10px 0}.rhead img{width:72px;height:72px;object-fit:contain;border-radius:12px;background:#fff}
 /* Tablée */
-#people li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+#people li,#me-row li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .link{border:0;background:none;color:var(--accent);font:800 15px Nunito,sans-serif;cursor:pointer;min-height:44px}
 .check{display:flex;gap:12px;align-items:flex-start;padding:10px 0;cursor:pointer}
 .check input{width:22px;height:22px;margin-top:2px;accent-color:var(--deep);flex:none}
@@ -232,20 +233,23 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
   <ul class="list" id="food-list"></ul>
 </section>
 
-<!-- Tablée -->
+<!-- Mon profil (et mes invités) -->
 <section class="view" id="v-table" hidden>
-  <h2>Ma tablée</h2>
-  <p class="lead">Ajoutez les personnes avec qui vous faites les courses ou partagez le repas. Chaque scan donne alors une réponse pour chacun.</p>
-  <ul id="people"></ul>
-  <div id="panier"></div>
-  <div id="partage"></div>
-  <div id="voyage"></div>
+  <h2>Mon profil</h2>
+  <ul id="me-row" class="people"></ul>
   <p id="me-msg" class="muted" aria-live="polite"></p>
-  <details id="me-panel"><summary>Mon profil</summary>
+  <details id="me-panel"><summary>Modifier mon profil</summary>
     <form id="me-form"><input type="text" id="me-name" aria-label="Votre prénom"><div id="me-checks"></div><button class="btn">Enregistrer</button></form><h3 style="margin-top:14px">Affichage</h3><div id="options"></div>
   </details>
-  <details open><summary>Ajouter une personne</summary>
-    <form id="person-form"><input type="text" id="person-name" placeholder="Prénom" aria-label="Prénom"><div id="new-checks"></div><button class="btn">Ajouter à la tablée</button></form>
+  <details id="invites"><summary class="btn alt" id="invites-btn">Mes invités</summary>
+    <p class="lead">Les personnes avec qui vous faites les courses ou partagez le repas : famille, amis. Chaque scan donne alors une réponse pour chacun.</p>
+    <ul id="people"></ul>
+    <div id="panier"></div>
+    <div id="partage"></div>
+    <div id="voyage"></div>
+    <details id="add-person"><summary>Ajouter un invité</summary>
+      <form id="person-form"><input type="text" id="person-name" placeholder="Prénom" aria-label="Prénom"><div id="new-checks"></div><button class="btn">Ajouter à mes invités</button></form>
+    </details>
   </details>
 </section>
 
@@ -281,7 +285,7 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
   <button data-tab="scan" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg><span>Scanner</span></button>
   <button data-tab="menu" class="only-a"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><circle cx="12" cy="13" r="3.5"/><path d="M3 4v5M5 4v5M3 9h2M4 9v11M21 4c-2 1-2 5-2 7h2v9"/></svg><span>Restaurant</span></button>
   <button data-tab="food" class="only-a"><svg viewBox="0 0 24 24"><path d="M12 8c-4-3-8 0-8 5s3 8 5 8c1 0 2-.5 3-.5s2 .5 3 .5c2 0 5-3 5-8s-4-8-8-5z"/><path d="M12 8c0-2 1-4 3-5"/></svg><span>Aliments</span></button>
-  <button data-tab="table" class="only-a"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5"/></svg><span>Tablée</span></button>
+  <button data-tab="table"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Mon profil</span></button>
   <button data-tab="liste" class="only-cm"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Ma liste</span></button>
   <button data-tab="reagi" class="only-cm"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16h.01"/></svg><span>J'ai réagi</span></button>
   <button data-tab="lexique" class="only-cm"><svg viewBox="0 0 24 24"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg><span>Lexique</span></button>
@@ -305,11 +309,11 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
   </form>
 </div></div>
 
-<script src="data.js?v=20261130u"></script>
-<script src="i18n.js?v=20261130u"></script>
-<script src="app.js?v=20261130u"></script>
-<script src="extension.js?v=20261130u"></script>
-<script src="mode.js?v=20261130u"></script>
+<script src="data.js?v=20261130v"></script>
+<script src="i18n.js?v=20261130v"></script>
+<script src="app.js?v=20261130v"></script>
+<script src="extension.js?v=20261130v"></script>
+<script src="mode.js?v=20261130v"></script>
 <script data-goatcounter="https://justeuneassiette.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>
