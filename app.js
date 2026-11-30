@@ -1853,8 +1853,31 @@ const HICON = {
   courses: '<path d="M4 8h16l-2 11H6z"/><path d="M9 12l2 2 4-4"/>'
 };
 const tile = (k, t, s) => `<button class="hubtile" data-hub="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${HICON[k]}</svg><b>${t}</b><small>${s}</small></button>`;
+
+/* ---------- Recettes ouvertes mises en avant (lues sur le site, copie gardée hors ligne) ---------- */
+const RECETTES_OUVERTES = [
+  {t: 'Crème de graines de courge, cannelle et gingembre', u: 'https://recettesanshistamine.fr/recettes/creme-graines-de-courge.html', c: 'Riche en fer', m: 'Petit-déjeuner, goûter · Sucré ou salé'},
+  {t: 'Gâteau fondant coco-vanille, façon fromage blanc', u: 'https://recettesanshistamine.fr/recettes/gateau-coco-vanille.html', c: 'Pauvre en histamine', m: 'Dessert, goûter · Sucré'},
+  {t: 'Poulet fermier, courgettes et crème de coco', u: 'https://recettesanshistamine.fr/recettes/poulet-courgettes-coco.html', c: 'Cétogène / pauvre en glucides', m: 'Repas · Salé'},
+  {t: 'Bol de quinoa, patate douce rôtie et légumes verts', u: 'https://recettesanshistamine.fr/recettes/bol-quinoa-patate-douce.html', c: 'Corps healthy', m: 'Repas · Salé'},
+  {t: 'Galettes de sarrasin maison', u: 'https://recettesanshistamine.fr/recettes/galettes-sarrasin.html', c: 'Sans gluten', m: 'Repas · Salé'},
+  {t: 'Velouté de butternut au curcuma et gingembre', u: 'https://recettesanshistamine.fr/recettes/veloute-butternut.html', c: 'Alimentation anti-inflammatoire', m: 'Repas, entrée · Salé'}
+];
+function hubRecipesHTML(list){
+  return `<ul class="table-list">${list.map(x => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;display:block;padding:4px 0"><b>${esc(x.t)}</b><br><small class="muted">${esc(x.c)}${x.m ? ' · ' + esc(x.m) : ''}</small></a></li>`).join('')}</ul>
+  <div class="soft"><p style="margin:0">${HL('Une recette offerte par catégorie. D’autres recettes vous attendent sur le site, à l’unité ou en carnet : des achats ponctuels, sans abonnement.','One free recipe per category. More recipes await on the site, single or in booklets: one-off purchases, no subscription.')} <a href="https://recettesanshistamine.fr/recettes.html#offres" target="_blank" rel="noopener">${HL('Voir les recettes','See the recipes')}</a></p></div>`;
+}
+async function refreshHubRecipes(){
+  try {
+    const r = await fetch('https://recettesanshistamine.fr/recettes.json', {cache: 'no-store'}); if (!r.ok) return;
+    const list = await r.json(); if (!Array.isArray(list) || !list.length) return;
+    store.set('recettes_ouvertes', list);
+    const box = $('#hub-recettes'); if (box) box.innerHTML = hubRecipesHTML(list);
+  } catch(e){}
+}
 function renderHub(){
   const box = $('#v-hub'); if (!box) return;
+  setTimeout(refreshHubRecipes, 0);
   const m = me(), ing = window.EXT && EXT.dayIngredient ? EXT.dayIngredient() : null;
   box.innerHTML = `<h2>${HL('Menu','Menu')}</h2><p class="lead">${HL('Toutes les fonctions de l’appli, au même endroit.','All the app’s features, in one place.')}</p>
   <button class="hubtile" data-hub="voix" style="width:100%;min-height:72px;flex-direction:row;align-items:center;gap:14px;margin:6px 0 4px;${store.get('opt_voice', false) ? 'border-color:var(--deep);background:var(--band)' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span><b>${HL('Lecture vocale des résultats','Results read aloud')} : ${store.get('opt_voice', false) ? HL('activée','on') : HL('désactivée','off')}</b><small>${HL('Pour les personnes malvoyantes : chaque résultat est lu à voix haute dès qu’il s’affiche.','For visually impaired people: each result is read aloud as soon as it appears.')}</small></span></button>
@@ -1877,6 +1900,7 @@ function renderHub(){
     ${tile('carte', HL('Magasins autour de moi','Shops around me'), HL('Carte et itinéraire','Map and directions'))}
     ${tile('voyage', HL('Préparer un voyage','Prepare a trip'), HL('Magasins gardés hors ligne','Shops kept offline'))}
   </div>
+  <h3>${HL('Recettes à découvrir','Recipes to discover')}</h3><div id="hub-recettes">${hubRecipesHTML(store.get('recettes_ouvertes', RECETTES_OUVERTES))}</div>
   <h3>${HL('Apprendre','Learn')}</h3>
   ${ing ? `<div class="soft" style="margin:10px 0"><p style="margin:0;font-size:14px;color:var(--muted)">${HL('Ingrédient du jour','Ingredient of the day')}</p><h3 style="margin:2px 0 6px">${esc(ing.n)}</h3><p style="margin:0">${esc(ing.d)}</p><button class="link" data-hub="ingjour" style="padding:0;margin-top:6px">${HL('Voir la fiche','See the card')}</button></div>` : ''}
   <div class="hubgrid">
