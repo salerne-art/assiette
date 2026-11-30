@@ -219,6 +219,7 @@ const PET_FLAGS = [
 ].map(x => ({...x, keys: x.k.map(norm)}));
 const CEREAL = ['ble','mais','cereales','farine','riz','orge','avoine','wheat','corn','maize','cereals','rice'].map(norm);
 function petResult({title, subtitle = '', text, code = '', cats = []}){
+  if (window.MEMBRE && !MEMBRE.peut('membre')){ sheet(`<h2>${esc(title)}</h2>` + MEMBRE.teaser(L('L’analyse de la nourriture de vos animaux','Pet food analysis'))); return; }
   if (!String(text || '').trim()){
     sheet(`<h2>${esc(title)}</h2><div class="soft">${L('La composition n’est pas renseignée. Photographiez la rubrique « Composition » du paquet : l’analyse se fera sur le téléphone.','The composition is not listed. Photograph the “Composition” section of the pack: the analysis runs on the phone.')}</div><button class="btn" data-mphoto="1">${L('Photographier la composition','Photograph the composition')}</button>`);
     return;

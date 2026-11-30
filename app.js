@@ -2081,7 +2081,7 @@ const MEMBRE = {
     const ef = this.essaiFin(); if (ef && ef >= t) return 'essai';
     return 'gratuit';
   },
-  /* besoin : 'membre' (univers Corps, Maison, Mode, idée du mois) ou 'total' (futures fonctions IA) */
+  /* besoin : 'membre' (univers Corps, Maison, Mode, Animaux, idée du mois) ou 'total' (futures fonctions IA) */
   peut(besoin){
     if (!ABONNEMENT.actif) return true;
     return NIVEAUX[this.niveau()] >= (besoin === 'total' ? 2 : 1);
@@ -2127,8 +2127,8 @@ const MEMBRE = {
     const n = this.niveau();
     let h = `<h2>${MBL('Mon statut','My status')}</h2><div class="soft"><p style="margin:0"><b>${esc(this.libelle())}</b></p></div>`;
     if (!ABONNEMENT.actif) h += `<p class="muted" style="font-size:14px">${MBL('Pendant la phase de test, toutes les fonctions sont ouvertes à tous.','During the test phase, every feature is open to everyone.')}</p>`;
-    h += `<h3>${MBL('Ce qui reste gratuit, à vie','What stays free, for life')}</h3><p>${MBL('Le scan des aliments, les profils liés à une maladie ou une allergie, l’alerte de vos allergies dans tous les univers, l’univers Animaux.','Food scanning, profiles linked to an illness or allergy, allergy alerts in every universe, the Pets universe.')}</p>
-      <h3>${MBL('Membre','Member')} · ${ABONNEMENT.prixMembre}</h3><p>${MBL('Le détail complet dans les univers Corps, Maison et Mode, et l’idée du mois sur le site de recettes. Achat ponctuel, sans renouvellement automatique.','Full detail in the Body, Home and Fashion universes, and the idea of the month on the recipe site. One-off purchase, no automatic renewal.')}</p>`;
+    h += `<h3>${MBL('Ce qui reste gratuit, à vie','What stays free, for life')}</h3><p>${MBL('Le scan des aliments, les profils liés à une maladie ou une allergie, l’alerte de vos allergies dans tous les univers.','Food scanning, profiles linked to an illness or allergy, allergy alerts in every universe.')}</p>
+      <h3>${MBL('Membre','Member')} · ${ABONNEMENT.prixMembre}</h3><p>${MBL('Le détail complet dans les univers Corps, Maison, Mode et Animaux, et l’idée du mois sur le site de recettes. Achat ponctuel, sans renouvellement automatique.','Full detail in the Body, Home, Fashion and Pets universes, and the idea of the month on the recipe site. One-off purchase, no automatic renewal.')}</p>`;
     if (ABONNEMENT.montrerTotal) h += `<h3>${MBL('Accès total','Full access')}</h3><p>${MBL('Tout l’accès Membre, plus les analyses par photo d’un plat ou d’un menu.','Everything in Member, plus photo analysis of a dish or a menu.')}</p>`;
     if (n === 'gratuit' && !store.get('essai_debut', null)) h += `<button class="btn" data-mb="essai">${MBL('Essayer gratuitement ' + ABONNEMENT.essaiJours + ' jours','Try free for ' + ABONNEMENT.essaiJours + ' days')}</button>`;
     h += `<a class="btn alt" href="${ABONNEMENT.lienOffres}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${MBL('Devenir Membre','Become a Member')}</a>
