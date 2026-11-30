@@ -545,6 +545,7 @@ function setU(u){
   if (u !== univers && window.track) window.track('univers-' + u);
   univers = u; store.set('univers', u);
   document.documentElement.dataset.u = u;
+  try { document.dispatchEvent(new Event('univers')); } catch(err){}
   document.querySelectorAll('.uni button').forEach(b => b.setAttribute('aria-pressed', b.dataset.u === u));
   const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = UB[u];
   const hint = $('#viewfinder .hint'), ph = $('#ing-text');

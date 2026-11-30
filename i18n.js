@@ -355,7 +355,7 @@ const PAGE_EN = [
   ['#v-food h2', 'Fruit, vegetables, fresh counter'],
   ['#v-food .lead', "For anything without a barcode."],
   ['#search', 'Search for a food: avocado, cod…', 'placeholder'],
-  ['#v-table h2', 'My profile and my guests'],
+  ['#v-table h2', 'My profile'],
   ['#t-loupe', 'Magnifier: enlarge a label'], ['#t-lpzoom', 'Enlarge'], ['#loupe-lampe', 'Light'], ['#loupe-fige', 'Freeze image'], ['#loupe-close', 'Close'],
   ['#invites .lead', 'Family, friends: each scan gives an answer for every ticked person.'],
   ['#me-panel summary', 'Edit my profile'],
