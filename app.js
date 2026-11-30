@@ -906,6 +906,18 @@ function gauge(label, c, word, hint){
     <div class="gbar" ${pos}><i></i><i></i><i></i><i></i>${c == null ? '' : '<b></b>'}</div>
     ${hint ? `<p class="ghint">${esc(hint)}</p>` : ''}</div>`;
 }
+
+/* Petites jauges d'une personne de la tablée : histamine (si un profil histamine), puis chaque profil nutritionnel. */
+function miniGauges(ev, p){
+  if (ev.empty) return '';
+  const pr = p.profiles || [], hp = pr.filter(k => PROFILES[k] && PROFILES[k].kind === 'hist'), np = pr.filter(k => PROFILES[k] && PROFILES[k].kind === 'nut');
+  const ligne = (l, c, mot) => `<div class="mg"><span>${esc(l)}${c == null ? '' : ' · <b>' + esc(mot) + '</b>'}</span><span class="mbar">${[0,1,2,3].map(i => `<i class="${c != null && i <= c ? 'on' + c : ''}"></i>`).join('')}</span></div>`;
+  let h = '';
+  if (hp.length){ const c = Math.max(...hp.map(k => profileColor(ev, k, p))); h += ligne(T('Histamine'), c, HIST_WORDS[c]); }
+  np.forEach(k => { const c = profileColor(ev, k, p); h += ligne(PROFILES[k].n, c, NUT_WORDS[c]); });
+  if (ev.q != null) h += ligne(T('Qualité du produit'), ev.q, QUAL_WORDS[ev.q]);
+  return h ? `<div class="mini-g">${h}</div>` : '';
+}
 function dot(c){ return `<span class="dot ${c == null ? 'unknown' : COLORS[c]}"></span>`; }
 
 let lastEv = null;
@@ -997,9 +1009,9 @@ function renderResult(ev){
 
   if (actifs().length > 1){
     h += `<h3>${T('À la tablée')}</h3><ul class="table-list">` + actifs().map(p => {
-      const v = personVerdict(ev, p);
+      const v = personVerdict(ev, p), mg = miniGauges(ev, p);
       const detail = v.lines.filter(l => l.c != null).map(l => (l.p === 'qualite' ? T('qualité') : PROFILES[l.p].n.toLowerCase())).join(', ');
-      return `<li>${dot(v.worst)}<b>${esc(p.name)}</b><span class="muted">${esc(v.worst == null ? T('pas assez de données') : T(v.worst === 0 ? 'plutôt doux' : v.worst === 3 ? 'plutôt à éviter' : 'avec prudence') + ' · ' + detail)}</span></li>`;
+      return `<li style="display:block"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${dot(v.worst)}<b>${esc(p.name)}</b><span class="muted">${esc(v.worst == null ? T('pas assez de données') : T(v.worst === 0 ? 'plutôt doux' : v.worst === 3 ? 'plutôt à éviter' : 'avec prudence') + ' · ' + detail)}</span></div>${mg}</li>`;
     }).join('') + `</ul>`;
   }
 
@@ -1274,7 +1286,9 @@ function releaseCam(){ clearTimeout(camTimer); camTimer = null; if (stream){ str
 async function getCam(){
   clearTimeout(camTimer); camTimer = null;
   if (stream && stream.getVideoTracks().some(t => t.readyState === 'live')) return stream;
-  stream = await navigator.mediaDevices.getUserMedia({video: CAM});
+  /* Une seule demande de caméra à la fois : le doigt posé et le bouton relâché partagent la même ouverture. */
+  if (!getCam.attente) getCam.attente = navigator.mediaDevices.getUserMedia({video: CAM}).finally(() => { getCam.attente = null; });
+  stream = await getCam.attente;
   return stream;
 }
 /* Sans détecteur intégré, on prépare la bibliothèque de lecture à l'avance */
@@ -2120,11 +2134,11 @@ function renderPeople(){
   setTimeout(renderBasket); setTimeout(renderShare); setTimeout(renderTrip);
   const lignes = people.map((p, i) => `<li>${people.length > 1 ? `<input type="checkbox" class="actif-cb" data-actif="${esc(p.id)}" ${p.off ? '' : 'checked'} aria-label="${esc((LANG === 'en' ? 'Include in scans: ' : 'Prendre en compte dans les scans : ') + p.name)}" style="width:26px;height:26px;flex:none;accent-color:var(--deep)">` : ''}<div style="flex:1"><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${(p.profiles || []).includes('additifs') ? `<button class="link" data-addf="${esc(p.id)}">${DQ('Additifs','Additives')}</button>` : ''}${hasKid(p) ? `<button class="link" data-kid="${esc(p.id)}">${KQ('Petite enfance','Early childhood')}</button>` : ''}${(p.profiles || []).filter(k => RESTR[k]).map(k => `<button class="link" data-restr="${esc(p.id)}|${k}">${esc(RWHO[k])}</button>`).join('')}${(p.profiles || []).includes('allergies') ? `<button class="link" data-allerg="${esc(p.id)}">${AL_('Allergies','Allergies')}</button>` : ''}<button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasCycle(p) ? `<button class="link" data-cycle="${esc(p.id)}">${CL('Cycle','Cycle')}</button>` : ''}${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`);
   const PI = (f, e) => LANG === 'en' ? e : f;
-  $('#me-row').innerHTML = lignes[0] || '';
-  $('#people').innerHTML = (people.length > 1 ? `<li class="soft" style="display:block">${PI('Cochez les invités présents pour les courses ou le repas. Les scans tiendront compte des personnes cochées. Vous faites les courses pour un proche ? Décochez-vous en haut de la page.','Tick the guests who are with you for shopping or the meal. Scans will take into account the ticked people. Shopping for someone else? Untick yourself at the top of the page.')}</li>` : '') + lignes.slice(1).join('') || `<li class="soft">${PI('Aucun invité pour l’instant. Ajoutez un membre de la famille ou un ami ci-dessous.','No guests yet. Add a family member or a friend below.')}</li>`;
-  const ib = $('#invites-btn'); if (ib) ib.textContent = PI('Mes invités', 'My guests') + (people.length > 1 ? ' (' + (people.length - 1) + ')' : '');
+  $('#me-row').innerHTML = (people.length > 1 ? `<li class="soft" style="display:block">${PI('Cochez les personnes présentes pour les courses ou le repas : les scans tiendront compte de chacune. Vous faites les courses pour un proche ? Décochez-vous.','Tick the people present for shopping or the meal: scans will take each of them into account. Shopping for someone else? Untick yourself.')}</li>` : '') + lignes.join('');
+  $('#people').innerHTML = '';
+  const ib = $('#invites-btn'); if (ib) ib.textContent = PI('+ Ajouter un invité', '+ Add a guest');
 }
-$('#people').addEventListener('click', e => {
+document.addEventListener('click', e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
   people = people.filter(p => p.id !== b.dataset.del); savePeople(); renderPeople(); renderSearch();
 });
@@ -2133,7 +2147,7 @@ $('#person-form').addEventListener('submit', e => {
   const name = $('#person-name').value.trim(); if (!name) return;
   const profiles = [...document.querySelectorAll('[name=newp]:checked')].map(x => x.value).filter(x => x !== 'libre');
   const np = {id: 'p' + Date.now(), name, profiles}; people.push(np); savePeople(); setTimeout(() => { askAllergies(np); if (!document.querySelector('#al-save')) askRestr(np); if (!document.querySelector('#al-save, #rs-save')) askKid(np); if (!document.querySelector('#al-save, #rs-save, #k-save')) askAdditif(np); }, 50);
-  e.target.reset(); renderPeople(); $('#me-msg').textContent = (LANG === 'en' ? name + ' is now one of your guests.' : name + ' fait partie de vos invités.');
+  e.target.reset(); $('#invites').open = false; renderPeople(); $('#me-msg').textContent = (LANG === 'en' ? name + ' is now one of your guests.' : name + ' fait partie de vos invités.');
 });
 $('#me-form').addEventListener('submit', e => {
   e.preventDefault();
