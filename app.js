@@ -1852,7 +1852,9 @@ const HICON = {
   recettes: '<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 4c0 2 2 2 2 4M14 4c0 2 2 2 2 4"/>',
   courses: '<path d="M4 8h16l-2 11H6z"/><path d="M9 12l2 2 4-4"/>',
   contact: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
-  mentions: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>'
+  mentions: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
+  statut: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>',
+  assiette: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M4 4l3 3"/>'
 };
 const tile = (k, t, s) => `<button class="hubtile" data-hub="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${HICON[k]}</svg><b>${t}</b><small>${s}</small></button>`;
 
@@ -1884,6 +1886,7 @@ function renderHub(){
   box.innerHTML = `<h2>${HL('Menu','Menu')}</h2><p class="lead">${HL('Toutes les fonctions de l’appli, au même endroit.','All the app’s features, in one place.')}</p>
   <button class="hubtile" data-hub="voix" style="width:100%;min-height:72px;flex-direction:row;align-items:center;gap:14px;margin:6px 0 4px;${store.get('opt_voice', false) ? 'border-color:var(--deep);background:var(--band)' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span><b>${HL('Lecture vocale des résultats','Results read aloud')} : ${store.get('opt_voice', false) ? HL('activée','on') : HL('désactivée','off')}</b><small>${HL('Pour les personnes malvoyantes : chaque résultat est lu à voix haute dès qu’il s’affiche.','For visually impaired people: each result is read aloud as soon as it appears.')}</small></span></button>
   <div class="hubgrid" style="margin-top:10px">
+    ${tile('statut', HL('Mon statut','My status'), esc(MEMBRE.libelle()))}
     ${tile('contact', HL('Nous contacter','Contact us'), HL('Une question, un avis, une idée','A question, feedback, an idea'))}
     ${tile('mentions', HL('Mentions légales','Legal notice'), HL('Éditrice, données, confidentialité','Publisher, data, privacy'))}
   </div>
@@ -1900,6 +1903,7 @@ function renderHub(){
     ${tile('table', HL('Ma tablée','My table'), HL('Le foyer et les invités','Household and guests'))}
     ${tile('panier', HL('Mon panier','My basket'), HL('Les courses de la tablée','The table’s shopping'))}
     ${tile('courses', HL('Courses de mes recettes','My recipes’ shopping'), HL('Avec mes produits de confiance','With my trusted products'))}
+    ${ABONNEMENT.montrerTotal ? tile('assiette', HL('Scanner l’assiette','Scan the plate'), HL('Accès total · bientôt','Full access · coming soon')) : ''}
     ${tile('partage', HL('Mes produits de confiance','My trusted products'), HL('Ma liste à partager','My list to share'))}
   </div>
   <h3>${HL('Autour de moi','Around me')}</h3><div class="hubgrid">
@@ -1933,6 +1937,8 @@ document.addEventListener('click', e => {
   if (k === 'courses') return renderRecipeLists();
   if (k === 'contact'){ location.href = 'mailto:' + (window.CONTACT_EMAIL || 'justeuneassiette@gmail.com') + '?subject=' + encodeURIComponent(HL('Contact Juste une Assiette','Contact Juste une Assiette')); return; }
   if (k === 'mentions') return goTo('info', '#mentions');
+  if (k === 'statut') return MEMBRE.fiche();
+  if (k === 'assiette') return $('#result-body') && (($('#result-body').innerHTML = `<h2>${HL('Scanner l’assiette','Scan the plate')}</h2><div class="soft">${HL('Bientôt : photographiez un plat ou un menu pour une estimation selon vos profils. Fonction de l’Accès total.','Coming soon: photograph a dish or a menu for an estimate based on your profiles. A Full access feature.')}</div>`), ($('#result').hidden = false), document.body.classList.add('sheet-open'));
   if (k === 'partage') return goTo('table', '#partage');
   if (k === 'voyage') return goTo('table', '#voyage');
   if (k === 'carte') return showShops('');
@@ -2052,6 +2058,118 @@ document.addEventListener('click', e => {
   if (b.dataset.rcdel != null){ recipeLists.splice(+b.dataset.rcdel, 1); saveRecipeLists(); renderRecipeLists(); }
 });
 
+/* ---------- Statut Membre / Accès total ----------
+   Sans serveur : un code d'activation signé par l'éditrice (ECDSA P-256) est vérifié ici, sur le téléphone.
+   Tant que ABONNEMENT.actif vaut false, tout reste ouvert à tous (phase de test). */
+const ABONNEMENT = {
+  actif: false,            // interrupteur général : true le jour du lancement des ventes
+  montrerTotal: false,     // la case « Accès total » (scanner l'assiette) reste cachée tant que false
+  essaiJours: 14,
+  prixMembre: '12 € par an',
+  lienOffres: 'https://recettesanshistamine.fr/recettes.html#offres',
+  cle: {kty: 'EC', crv: 'P-256', x: 'cRwKFo9-16LAGyRM-XmyGmkviLxZ0a2ez5ZK7bj0wB4', y: '8IPPaIczdM3YXwekfxn073erlCzGmXeOaLu4StRatZI'}
+};
+const MBL = (f, e) => LANG === 'en' ? e : f;
+const NIVEAUX = {gratuit: 0, essai: 1, membre: 1, total: 2};
+const MEMBRE = {
+  info(){ return store.get('membre', null); },
+  aujourdhui(){ return new Date().toISOString().slice(0, 10); },
+  essaiFin(){ const d = store.get('essai_debut', null); if (!d) return null; const f = new Date(d); f.setDate(f.getDate() + ABONNEMENT.essaiJours); return f.toISOString().slice(0, 10); },
+  niveau(){
+    const m = this.info(), t = this.aujourdhui();
+    if (m && m.e >= t) return m.n === 'T' ? 'total' : 'membre';
+    const ef = this.essaiFin(); if (ef && ef >= t) return 'essai';
+    return 'gratuit';
+  },
+  /* besoin : 'membre' (univers Corps, Maison, Mode, idée du mois) ou 'total' (futures fonctions IA) */
+  peut(besoin){
+    if (!ABONNEMENT.actif) return true;
+    return NIVEAUX[this.niveau()] >= (besoin === 'total' ? 2 : 1);
+  },
+  libelle(){
+    const n = this.niveau(), m = this.info();
+    if (n === 'total') return MBL('Accès total, jusqu’au ','Full access, until ') + m.e;
+    if (n === 'membre') return MBL('Membre, jusqu’au ','Member, until ') + m.e;
+    if (n === 'essai') return MBL('Essai Membre, jusqu’au ','Member trial, until ') + this.essaiFin();
+    return MBL('Accès gratuit','Free access');
+  },
+  async verifier(code){
+    const parts = String(code || '').trim().split('.'); if (parts.length !== 2) return null;
+    try {
+      const raw = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+      const key = await crypto.subtle.importKey('jwk', ABONNEMENT.cle, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['verify']);
+      const ok = await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, key, raw(parts[1]), new TextEncoder().encode(parts[0]));
+      if (!ok) return null;
+      const [n, e, id] = new TextDecoder().decode(raw(parts[0])).split('|');
+      if (!['M', 'T'].includes(n) || !/^\d{4}-\d{2}-\d{2}$/.test(e)) return null;
+      return {n, e, id};
+    } catch(err){ return null; }
+  },
+  async activer(code){
+    const r = await this.verifier(code);
+    if (!r) return {ok: false, msg: MBL('Ce code n’est pas reconnu. Vérifiez qu’il a été copié en entier.','This code is not recognised. Check it was copied in full.')};
+    if (r.e < this.aujourdhui()) return {ok: false, msg: MBL('Ce code a expiré le ','This code expired on ') + r.e + '.'};
+    store.set('membre', r); if (window.track) track('membre-activation');
+    return {ok: true, msg: MBL('Bienvenue ! Votre statut : ','Welcome! Your status: ') + this.libelle() + '.'};
+  },
+  commencerEssai(){ if (!store.get('essai_debut', null)) store.set('essai_debut', this.aujourdhui()); if (window.track) track('membre-essai'); },
+  /* Encadré affiché à la place d'une fonction réservée */
+  teaser(quoi){
+    const essaiDispo = !store.get('essai_debut', null);
+    return `<div class="soft" style="border:1.5px solid var(--deep)"><p style="margin:0 0 6px"><b>${MBL('Réservé aux Membres','For Members')}</b></p>
+      <p style="margin:0 0 8px">${esc(quoi)} ${MBL('fait partie des fonctions de confort, pour ','is one of the comfort features, for ')}${ABONNEMENT.prixMembre}. ${MBL('Le scan des aliments et l’alerte de vos allergies restent gratuits, à vie.','Food scanning and your allergy alerts stay free, for life.')}</p>
+      ${essaiDispo ? `<button class="btn" data-mb="essai">${MBL('Essayer gratuitement ' + ABONNEMENT.essaiJours + ' jours','Try free for ' + ABONNEMENT.essaiJours + ' days')}</button>` : ''}
+      <a class="btn alt" href="${ABONNEMENT.lienOffres}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${MBL('Devenir Membre','Become a Member')}</a>
+      <button class="link" data-mb="code">${MBL('J’ai un code d’activation','I have an activation code')}</button></div>`;
+  },
+  /* Fiche « Mon statut » */
+  fiche(){
+    const n = this.niveau();
+    let h = `<h2>${MBL('Mon statut','My status')}</h2><div class="soft"><p style="margin:0"><b>${esc(this.libelle())}</b></p></div>`;
+    if (!ABONNEMENT.actif) h += `<p class="muted" style="font-size:14px">${MBL('Pendant la phase de test, toutes les fonctions sont ouvertes à tous.','During the test phase, every feature is open to everyone.')}</p>`;
+    h += `<h3>${MBL('Ce qui reste gratuit, à vie','What stays free, for life')}</h3><p>${MBL('Le scan des aliments, les profils liés à une maladie ou une allergie, l’alerte de vos allergies dans tous les univers, l’univers Animaux.','Food scanning, profiles linked to an illness or allergy, allergy alerts in every universe, the Pets universe.')}</p>
+      <h3>${MBL('Membre','Member')} · ${ABONNEMENT.prixMembre}</h3><p>${MBL('Le détail complet dans les univers Corps, Maison et Mode, et l’idée du mois sur le site de recettes. Achat ponctuel, sans renouvellement automatique.','Full detail in the Body, Home and Fashion universes, and the idea of the month on the recipe site. One-off purchase, no automatic renewal.')}</p>`;
+    if (ABONNEMENT.montrerTotal) h += `<h3>${MBL('Accès total','Full access')}</h3><p>${MBL('Tout l’accès Membre, plus les analyses par photo d’un plat ou d’un menu.','Everything in Member, plus photo analysis of a dish or a menu.')}</p>`;
+    if (n === 'gratuit' && !store.get('essai_debut', null)) h += `<button class="btn" data-mb="essai">${MBL('Essayer gratuitement ' + ABONNEMENT.essaiJours + ' jours','Try free for ' + ABONNEMENT.essaiJours + ' days')}</button>`;
+    h += `<a class="btn alt" href="${ABONNEMENT.lienOffres}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${MBL('Devenir Membre','Become a Member')}</a>
+      <h3>${MBL('J’ai un code d’activation','I have an activation code')}</h3>
+      <div class="row"><input type="text" id="mb-code" placeholder="${MBL('Collez votre code ici','Paste your code here')}" autocomplete="off"><button class="btn alt" data-mb="valider" style="width:auto;padding:0 18px;margin:0">${MBL('Valider','Confirm')}</button></div>
+      <p id="mb-msg" class="muted" aria-live="polite"></p>
+      <p class="source">${MBL('Le code est vérifié sur votre téléphone : rien n’est envoyé.','The code is checked on your phone: nothing is sent.')}</p>`;
+    $('#result-body').innerHTML = h; $('#result').hidden = false; document.body.classList.add('sheet-open');
+  }
+};
+window.MEMBRE = MEMBRE;
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-mb]'); if (!b) return;
+  if (b.dataset.mb === 'essai'){ MEMBRE.commencerEssai(); MEMBRE.fiche(); return; }
+  if (b.dataset.mb === 'code'){ MEMBRE.fiche(); setTimeout(() => { const i = $('#mb-code'); if (i) i.focus(); }, 60); return; }
+  if (b.dataset.mb === 'valider'){ const r = await MEMBRE.activer($('#mb-code').value); $('#mb-msg').textContent = r.msg; if (r.ok) setTimeout(() => MEMBRE.fiche(), 1200); }
+});
+/* Lien d'activation : app.recettesanshistamine.fr/#code=... */
+async function readCodeLink(){
+  const mm = location.hash.match(/#code=([A-Za-z0-9_.-]+)/); if (!mm) return;
+  history.replaceState(null, '', location.pathname);
+  const r = await MEMBRE.activer(mm[1]);
+  MEMBRE.fiche(); const msg = $('#mb-msg'); if (msg) msg.textContent = r.msg;
+}
+/* Alerte « nouvelle idée du mois » (Membres) : lue sur le site, affichée une fois par idée */
+async function ideeDuMois(){
+  if (!MEMBRE.peut('membre')) return;
+  try {
+    const r = await fetch('https://recettesanshistamine.fr/idee-du-mois.json', {cache: 'no-store'}); if (!r.ok) return;
+    const d = await r.json(); if (!d || !d.id || store.get('idee_vue', '') === d.id) return;
+    let el = $('#idee-alerte'); if (!el){ el = document.createElement('div'); el.id = 'idee-alerte'; $('main').prepend(el); }
+    el.className = 'soft'; el.style.cssText = 'border:1.5px solid var(--deep);margin-bottom:12px';
+    el.innerHTML = `<p style="margin:0"><b>✨ ${MBL('La nouvelle idée du mois vient d’arriver','The new idea of the month has arrived')}</b></p><p style="margin:4px 0 8px">${esc(d.titre || '')}</p>
+      <a class="btn" id="idee-voir" href="${esc(d.url || 'https://recettesanshistamine.fr/')}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${MBL('La découvrir sur le site','Discover it on the site')}</a>
+      <button class="link" id="idee-plus-tard">${MBL('Plus tard','Later')}</button>`;
+    const vu = () => { store.set('idee_vue', d.id); el.remove(); };
+    $('#idee-voir').addEventListener('click', () => { track('idee-du-mois'); vu(); });
+    $('#idee-plus-tard').addEventListener('click', vu);
+  } catch(err){}
+}
+
 function start(){
   $('#welcome').hidden = true;
   $('#me-name').value = me().name;
@@ -2062,8 +2180,10 @@ function start(){
   $('#mesures').innerHTML = mesuresHTML();
   readSharedLink();
   readRecipeLink();
+  readCodeLink();
+  setTimeout(ideeDuMois, 1500);
 }
-window.addEventListener('hashchange', () => readRecipeLink());
+window.addEventListener('hashchange', () => { readRecipeLink(); readCodeLink(); });
 if (!people){
   $('#w-checks').innerHTML = profileChecks('wp', ['intolerance']);
   $('#welcome').hidden = false;

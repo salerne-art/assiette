@@ -246,6 +246,7 @@ function analyse({title, subtitle = '', img = '', text, code = '', u = univers, 
     if (window.restrBox) h += window.restrBox(title + ' ' + text);
     if (window.dietBoxText) h += window.dietBoxText(title + ' ' + text);
   }
+  if (text.trim() && window.MEMBRE && !MEMBRE.peut('membre')){ h += MEMBRE.teaser(L('Le détail complet (repères officiels, sensibilités, composition, petit kit)','The full detail (official flags, sensitivities, ingredients, kit)')); h += feedback(title, code); openSheet(h); return; }
   if (!text.trim()) h += `<div class="soft">${L("La composition de ce produit n'est pas dans la base. Photographiez la liste d'ingrédients au dos : l'analyse se fait sur le téléphone.","This product's ingredients are not in the database. Photograph the ingredient list on the back: the analysis runs on the phone.")}</div><button class="btn" data-photo="1">${L("Photographier les ingrédients","Photograph the ingredients")}</button>`;
   else {
     h += gauge(L('Repères officiels','Official flags'), c, words[c] + (n ? ' · ' + n : ''), L('Les mêmes pour tout le monde : allergènes déclarés, substances sensibilisantes, mentions de danger.','The same for everyone: declared allergens, sensitising substances, hazard statements.'));

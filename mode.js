@@ -158,6 +158,7 @@ function bars(s){
     <div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px">${seg.map(x => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${x[1]};margin-right:5px"></i>${x[2]} <b>${s[x[0]]} %</b></span>`).join('')}</div>`;
 }
 function modeResult({title, subtitle = '', text, code = ''}){
+  if (window.MEMBRE && !MEMBRE.peut('membre')){ sheet(`<h2>${esc(title)}</h2>` + MEMBRE.teaser(L('L’analyse des étiquettes de vêtements','Clothing label analysis'))); return; }
   const parts = parseLabel(text);
   if (!parts.length){
     sheet(`<h2>${esc(title)}</h2><div class="soft">${L('Aucune fibre reconnue. Photographiez l’étiquette cousue à l’intérieur du vêtement, bien à plat et nette : c’est elle qui donne la composition.','No fibre recognised. Photograph the sewn-in label inside the garment, flat and sharp: it gives the composition.')}</div><button class="btn" data-mphoto="1">${L('Photographier l’étiquette','Photograph the label')}</button>`);
