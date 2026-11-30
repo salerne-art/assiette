@@ -215,6 +215,7 @@ const PROF_EN = {
   additifs: ["Additives, preservatives","Choose the additive families to avoid, or type your E numbers directly."],
   enfant: ["Early childhood","French public health guidance by age, new foods spotted in baby jars, and a log of reactions (colic, rashes…)."],
   enceinte: ["Pregnant","Note what your doctor or midwife told you to avoid: the app spots it in food, dishes and skincare."],
+  traitement: ["Ongoing treatment","Note the foods your doctor or pharmacist told you to avoid with your treatment: the app spots them in food, dishes and recipes."],
   premeno: ["Perimenopause, menopause","Note what your doctor advised, or what you noticed yourself: the app spots it for you."],
   ceto: ["Ketogenic","Carbohydrates per 100 g."],
   healthy: ["Healthy body","Calories, sugars, fat and fibre, simply to know. No targets, no pressure."],

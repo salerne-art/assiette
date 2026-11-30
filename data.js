@@ -183,6 +183,7 @@ window.PROFILES = {
   enfant: {n:"Petite enfance", kind:"enfant", d:"Repères de Santé publique France selon l'âge, nouveaux aliments repérés dans les petits pots, et carnet des réactions (coliques, rougeurs…)."},
   enceinte: {n:"Enceinte", kind:"restr", d:"Notez ce que votre médecin ou votre sage-femme vous a indiqué d'éviter : l'appli le repère dans les aliments, les plats et les soins."},
   premeno: {n:"Préménopause, ménopause", kind:"restr", d:"Notez ce que votre médecin vous a conseillé, ou ce que vous avez observé vous-même : l'appli le repère pour vous."},
+  traitement: {n:"Traitement en cours", kind:"restr", d:"Notez les aliments que votre médecin ou votre pharmacien vous a demandé d'éviter avec votre traitement : l'appli les repère dans les aliments, les plats et les recettes."},
   ceto: {n:"Cétogène", kind:"nut", d:"Glucides pour 100 g."},
   healthy: {n:"Corps healthy", kind:"info", d:"Calories, sucres, gras et fibres, simplement pour savoir. Aucun objectif, aucune injonction."},
   diabete: {n:"Diabète", kind:"info", d:"Les glucides par portion, clairement. Aucun calcul de dose : on suit les conseils de son équipe soignante."},

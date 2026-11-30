@@ -116,7 +116,7 @@ function profileColor(ev, p, person){
   }
   if (PROFILES[p].kind === 'restr'){
     if (!person || !((person.restr || {})[p] || []).length || ev.empty) return null;
-    return restrCheck(person, p, allergyText(ev)).length ? (p === 'enceinte' ? 3 : 2) : 0;
+    return restrCheck(person, p, allergyText(ev)).length ? (p === 'enceinte' || p === 'traitement' ? 3 : 2) : 0;
   }
   if (PROFILES[p].kind === 'allergie'){
     if (!window.EXT || !person || !(person.allergies || []).length || ev.empty) return null;
@@ -289,6 +289,13 @@ const RESTR = {
     ['he', RQ('Huiles essentielles (soins)','Essential oils (skincare)'), ['huile essentielle','huiles essentielles','essential oil','leaf oil','flower oil','peel oil']],
     ['retino', RQ('Rétinoïdes (soins)','Retinoids (skincare)'), ['retinol','retinal','retinyl palmitate','retinyl acetate','retinaldehyde','hydroxypinacolone retinoate']]
   ],
+  traitement: [
+    ['pamplemousse', RQ('Pamplemousse, pomelo','Grapefruit, pomelo'), ['pamplemousse','pomelo','grapefruit','jus de pamplemousse']],
+    ['bigarade', RQ('Orange amère (bigarade)','Bitter orange (Seville)'), ['orange amere','bigarade','bitter orange','seville orange']],
+    ['reglisse', RQ('Réglisse','Liquorice'), ['reglisse','glycyrrhiza','glycyrrhizine','liquorice','licorice']],
+    ['alcool', RQ('Alcool','Alcohol'), ['alcool','vin','biere','rhum','cognac','champagne','vodka','whisky','liqueur','cidre','alcohol','wine','beer']],
+    ['millepertuis', RQ('Millepertuis','St John’s wort'), ['millepertuis','hypericum','st john s wort']]
+  ],
   premeno: [
     ['alcool', RQ('Alcool','Alcohol'), ['alcool','vin','biere','rhum','cognac','champagne','vodka','whisky','liqueur','cidre','alcohol','wine','beer']],
     ['cafeine', RQ('Caféine','Caffeine'), ['cafe','cafeine','the noir','the vert','cola','boisson energisante','guarana','coffee','caffeine','energy drink']],
@@ -307,21 +314,21 @@ function restrCheck(p, k, text){
   });
   return out;
 }
-const RWHO = {enceinte: RQ('Grossesse','Pregnancy'), premeno: RQ('Préménopause','Perimenopause')};
+const RWHO = {enceinte: RQ('Grossesse','Pregnancy'), premeno: RQ('Préménopause','Perimenopause'), traitement: RQ('Traitement en cours','Ongoing treatment')};
 function restrBox(text){
   const rows = [];
   (people || []).forEach(p => hasRestr(p).forEach(k => { const h = restrCheck(p, k, text); if (h.length) rows.push({p, k, h}); }));
-  return rows.map(({p, k, h}) => `<div class="${k === 'enceinte' ? 'algbox' : 'algcross'}"><b>${esc(RWHO[k])}${people.length > 1 ? ' · ' + esc(p.name) : ''}</b>${RQ('Contient ce que vous avez noté : ','Contains what you noted: ')}${esc(h.join(' ; '))}<small>${RQ('D’après vos propres consignes. En cas de doute, demandez à votre médecin ou à votre sage-femme.','Based on your own instructions. If in doubt, ask your doctor or midwife.')}</small></div>`).join('');
+  return rows.map(({p, k, h}) => `<div class="${k === 'enceinte' || k === 'traitement' ? 'algbox' : 'algcross'}"><b>${esc(RWHO[k])}${people.length > 1 ? ' · ' + esc(p.name) : ''}</b>${RQ('Contient ce que vous avez noté : ','Contains what you noted: ')}${esc(h.join(' ; '))}<small>${RQ('D’après vos propres consignes. En cas de doute, demandez à votre médecin ou à votre sage-femme.','Based on your own instructions. If in doubt, ask your doctor or midwife.')}</small></div>`).join('');
 }
 window.restrBox = restrBox;
-window.restrHits = text => (people || []).flatMap(p => hasRestr(p).filter(k => k === 'enceinte').flatMap(k => restrCheck(p, k, text)));
+window.restrHits = text => (people || []).flatMap(p => hasRestr(p).filter(k => k === 'enceinte' || k === 'traitement').flatMap(k => restrCheck(p, k, text)));
 function restrEditor(id, k){
   const p = people.find(x => x.id === id); if (!p || !RESTR[k]) return;
   p.restr = p.restr || {}; const list = p.restr[k] = p.restr[k] || [];
   const on = v => list.some(x => x.t === 'id' && x.v === v), free = list.filter(x => x.t !== 'id').map(x => x.v);
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   $('#result-body').innerHTML = `<h2>${esc(PROFILES[k].n)}${people.length > 1 ? ' · ' + esc(p.name) : ''}</h2>
-    <p class="lead">${k === 'enceinte' ? RQ('Cochez ou écrivez ce que votre médecin ou votre sage-femme vous a indiqué d’éviter. L’appli ne décide rien : elle le repère pour vous dans les aliments, les plats et les soins.','Tick or write what your doctor or midwife told you to avoid. The app decides nothing: it spots it for you in food, dishes and skincare.') : RQ('Cochez ou écrivez ce que votre médecin vous a conseillé de limiter, ou ce que vous avez observé vous-même. L’appli ne décide rien : elle le repère pour vous.','Tick or write what your doctor advised you to limit, or what you noticed yourself. The app decides nothing: it spots it for you.')}</p>
+    <p class="lead">${k === 'traitement' ? RQ('Cochez ou écrivez les aliments que votre médecin ou votre pharmacien vous a demandé d’éviter avec votre traitement. L’appli ne fait aucun lien entre un médicament et un aliment : elle repère seulement ce que vous notez, dans les aliments, les plats et les recettes.','Tick or write the foods your doctor or pharmacist told you to avoid with your treatment. The app never links a medicine to a food: it only spots what you note, in food, dishes and recipes.') : k === 'enceinte' ? RQ('Cochez ou écrivez ce que votre médecin ou votre sage-femme vous a indiqué d’éviter. L’appli ne décide rien : elle le repère pour vous dans les aliments, les plats et les soins.','Tick or write what your doctor or midwife told you to avoid. The app decides nothing: it spots it for you in food, dishes and skincare.') : RQ('Cochez ou écrivez ce que votre médecin vous a conseillé de limiter, ou ce que vous avez observé vous-même. L’appli ne décide rien : elle le repère pour vous.','Tick or write what your doctor advised you to limit, or what you noticed yourself. The app decides nothing: it spots it for you.')}</p>
     ${k === 'premeno' ? `<div class="soft"><b>${RQ('Ce qui soutient cette période','What supports this stage')}</b><p style="margin:4px 0 0">${RQ('D’après sante.fr : assez de calcium et de vitamine D pour les os (laitages, sardines, maquereau, œufs, eaux minérales riches en calcium), assez de protéines pour les muscles (œufs, poissons, légumineuses), des légumes, des fruits, des céréales complètes ; moins d’ultra-transformé, d’alcool, et pas de caféine le soir. L’appli vous signale ces apports dans vos scans.','According to French public health guidance: enough calcium and vitamin D for the bones (dairy, sardines, mackerel, eggs, calcium-rich mineral water), enough protein for the muscles (eggs, fish, pulses), vegetables, fruit, wholegrains; less ultra-processed food and alcohol, and no caffeine in the evening. The app shows these in your scans.')}</p></div><h3>${RQ('À repérer pour vous','To spot for you')}</h3>` : ''}
     <div class="algchips">${RESTR[k].map(r => `<button class="chip alg${on(r[0]) ? ' on' : ''}" data-rs="${r[0]}" aria-pressed="${on(r[0])}">${esc(r[1])}</button>`).join('')}</div>
     <h3>${RQ('Autre chose ? Écrivez-le','Anything else? Write it')}</h3>
