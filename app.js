@@ -158,6 +158,8 @@ let people = store.get('tablee', null);
 if (people) people.forEach(p => { p.profiles = (p.profiles || []).filter(x => PROFILES[x]); p.ok = p.ok || []; });
 const savePeople = () => store.set('tablee', people);
 const me = () => people[0];
+/* Personnes prises en compte dans les scans : moi, et les invités cochés « présents » (p.off = en pause). */
+const actifs = () => (people || []).filter((p, i) => i === 0 || !p.off);
 
 
 /* ---------- TSA : aliments sûrs et textures, sans jugement ---------- */
@@ -188,7 +190,7 @@ function sensFor(ev, p){
   return {safe, liked: tex.filter(x => (s.like || []).includes(x)), refused: tex.filter(x => (s.dislike || []).includes(x)), tex};
 }
 function sensBlock(ev){
-  const who = people.filter(hasTsa); if (!who.length || ev.empty) return '';
+  const who = actifs().filter(hasTsa); if (!who.length || ev.empty) return '';
   const lines = who.map(p => {
     const r = sensFor(ev, p), bits = [];
     if (r.safe.length) bits.push(XL('aliment sûr ✓ (','safe food ✓ (') + r.safe.join(', ') + ')');
@@ -336,11 +338,11 @@ function restrCheck(p, k, text){
 const RWHO = {enceinte: RQ('Grossesse','Pregnancy'), premeno: RQ('Préménopause','Perimenopause'), traitement: RQ('Traitement en cours','Ongoing treatment'), complements: RQ('Cumul avec mes compléments','Build-up with my supplements')};
 function restrBox(text){
   const rows = [];
-  (people || []).forEach(p => hasRestr(p).forEach(k => { const h = restrCheck(p, k, text); if (h.length) rows.push({p, k, h}); }));
-  return rows.map(({p, k, h}) => k === 'complements' ? `<div class="algcross"><b>${esc(RWHO[k])}${people.length > 1 ? ' · ' + esc(p.name) : ''}</b>${RQ('Ce produit contient aussi : ','This product also contains: ')}${esc(h.join(' ; '))}${RQ(', que vous prenez déjà en complément.',', which you already take as a supplement.')}<small>${RQ('Additionner les sources peut dépasser les apports conseillés. En cas de doute, demandez à votre pharmacien.','Adding sources together can exceed recommended intakes. If in doubt, ask your pharmacist.')}</small></div>` : `<div class="${k === 'enceinte' || k === 'traitement' ? 'algbox' : 'algcross'}"><b>${esc(RWHO[k])}${people.length > 1 ? ' · ' + esc(p.name) : ''}</b>${RQ('Contient ce que vous avez noté : ','Contains what you noted: ')}${esc(h.join(' ; '))}<small>${RQ('D’après vos propres consignes. En cas de doute, demandez à votre médecin ou à votre sage-femme.','Based on your own instructions. If in doubt, ask your doctor or midwife.')}</small></div>`).join('');
+  actifs().forEach(p => hasRestr(p).forEach(k => { const h = restrCheck(p, k, text); if (h.length) rows.push({p, k, h}); }));
+  return rows.map(({p, k, h}) => k === 'complements' ? `<div class="algcross"><b>${esc(RWHO[k])}${actifs().length > 1 ? ' · ' + esc(p.name) : ''}</b>${RQ('Ce produit contient aussi : ','This product also contains: ')}${esc(h.join(' ; '))}${RQ(', que vous prenez déjà en complément.',', which you already take as a supplement.')}<small>${RQ('Additionner les sources peut dépasser les apports conseillés. En cas de doute, demandez à votre pharmacien.','Adding sources together can exceed recommended intakes. If in doubt, ask your pharmacist.')}</small></div>` : `<div class="${k === 'enceinte' || k === 'traitement' ? 'algbox' : 'algcross'}"><b>${esc(RWHO[k])}${actifs().length > 1 ? ' · ' + esc(p.name) : ''}</b>${RQ('Contient ce que vous avez noté : ','Contains what you noted: ')}${esc(h.join(' ; '))}<small>${RQ('D’après vos propres consignes. En cas de doute, demandez à votre médecin ou à votre sage-femme.','Based on your own instructions. If in doubt, ask your doctor or midwife.')}</small></div>`).join('');
 }
 window.restrBox = restrBox;
-window.restrHits = text => (people || []).flatMap(p => hasRestr(p).filter(k => k === 'enceinte' || k === 'traitement').flatMap(k => restrCheck(p, k, text)));
+window.restrHits = text => actifs().flatMap(p => hasRestr(p).filter(k => k === 'enceinte' || k === 'traitement').flatMap(k => restrCheck(p, k, text)));
 function restrEditor(id, k){
   const p = people.find(x => x.id === id); if (!p || !RESTR[k]) return;
   p.restr = p.restr || {}; const list = p.restr[k] = p.restr[k] || [];
@@ -385,7 +387,7 @@ const PM_SUP = [
 ];
 PM_SUP.forEach(r => { r[3] = r[2].map(k => ' ' + norm(k).trim() + ' '); });
 function premenoBlock(ev){
-  if (ev.empty || !people.some(p => (p.profiles || []).includes('premeno'))) return '';
+  if (ev.empty || !actifs().some(p => (p.profiles || []).includes('premeno'))) return '';
   const t = ' ' + norm(allergyText(ev)).trim() + ' ';
   const sup = PM_SUP.filter(r => r[3].some(k => t.includes(k))).map(r => r[1]);
   const notes = [];
@@ -444,18 +446,18 @@ function dietBlock(ev, only){
   if (ev.empty) return '';
   const text = [ev.title, ev.text || ''].join(' '), labels = ev.labels || '';
   const rows = [];
-  people.forEach(p => (p.profiles || []).forEach(k => {
+  actifs().forEach(p => (p.profiles || []).forEach(k => {
     if (only && !only.includes(k)) return;
     if (DIET[k]){ const h = dietCheck(k, text); if (h.length && !(DIET[k].ok.test(labels) && k !== 'vegan')) rows.push({p, n: DIET_N[k], h, note: DIET[k].note}); else if (!only && !h.length && text.trim().length > 20) rows.push({p, n: DIET_N[k], ok: 1}); }
     if (k === 'additifs'){ const h = additifCheck(p, addNumsOf(ev)); if (h.length) rows.push({p, n: DQ('Additifs à éviter','Additives to avoid'), h}); }
   }));
   if (!rows.length) return '';
-  const many = people.length > 1;
+  const many = actifs().length > 1;
   return rows.map(r => r.ok
     ? `<div class="soft algok">${esc(r.n)}${many ? ' · ' + esc(r.p.name) : ''} : ${DQ('rien trouvé dans la composition disponible.','nothing found in the available ingredients.')}</div>`
     : `<div class="algcross"><b>${esc(r.n)}${many ? ' · ' + esc(r.p.name) : ''}</b>${DQ('Contient : ','Contains: ')}${esc(r.h.join(', '))}${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>`).join('');
 }
-window.dietHits = text => people.flatMap(p => (p.profiles || []).filter(k => DIET[k]).flatMap(k => dietCheck(k, text).length ? [DIET_N[k]] : []));
+window.dietHits = text => actifs().flatMap(p => (p.profiles || []).filter(k => DIET[k]).flatMap(k => dietCheck(k, text).length ? [DIET_N[k]] : []));
 window.dietBoxText = text => dietBlock({text, title: '', foods: [], adds: []}, ['vegan','sansgluten','coeliaque']);
 function additifEditor(id){
   const p = people.find(x => x.id === id); if (!p) return;
@@ -506,7 +508,7 @@ function kidAlert(p){
 const KID_URGENT = KQ('En cas de gêne pour respirer, de gonflement du visage ou des lèvres, ou de malaise : appelez le 15 (ou le 112).','If breathing is difficult, the face or lips swell, or the child seems unwell: call emergency services (112 in Europe).');
 function kidBlock(ev){
   if (ev.empty) return '';
-  const kids = people.filter(hasKid); if (!kids.length) return '';
+  const kids = actifs().filter(hasKid); if (!kids.length) return '';
   const text = allergyText(ev);
   return `<h3>${KQ('Petite enfance','Early childhood')}</h3>` + kids.map(p => {
     const mo = kidMonths(p), rules = kidRules(p, text), nw = kidNew(p, ev);
@@ -574,7 +576,7 @@ function tasteHits(ev, p){
 }
 function tasteBlock(ev){
   if (ev.empty) return '';
-  const rows = people.map(p => ({p, r: tasteHits(ev, p)})).filter(x => x.r.like.length || x.r.dislike.length);
+  const rows = actifs().map(p => ({p, r: tasteHits(ev, p)})).filter(x => x.r.like.length || x.r.dislike.length);
   if (!rows.length) return '';
   return `<h3>${GL('Les goûts de chacun','Everyone’s tastes')}</h3><ul class="table-list">` + rows.map(({p, r}) => `<li><b>${esc(p.name)}</b><span class="muted" style="width:100%;font-size:14px">${esc([r.dislike.length ? GL('n’aime pas : ','dislikes: ') + r.dislike.join(', ') : '', r.like.length ? GL('aime : ','likes: ') + r.like.join(', ') + ' ✓' : ''].filter(Boolean).join(' · '))}</span></li>`).join('') + `</ul>`;
 }
@@ -857,9 +859,21 @@ function renderOptions(){
   box.innerHTML = `<label class="check"><input type="checkbox" id="opt-compare" ${store.get('opt_compare', false) ? 'checked' : ''}><span>${PL('Afficher « Comparer selon les profils » sous chaque résultat','Show “Compare across profiles” under each result')}<small>${PL('Caché par défaut, pour un affichage plus léger.','Hidden by default, for a lighter display.')}</small></span></label><label class="check"><input type="checkbox" id="opt-voice" ${store.get('opt_voice', false) ? 'checked' : ''}><span>${PL('Lire automatiquement chaque résultat à voix haute','Automatically read each result aloud')}<small>${PL('Pour les personnes malvoyantes.','For visually impaired people.')}</small></span></label>`;
 }
 document.addEventListener('change', e => { if (e.target.id === 'opt-compare') store.set('opt_compare', e.target.checked); if (e.target.id === 'opt-voice') store.set('opt_voice', e.target.checked); });
+document.addEventListener('change', e => {
+  const cb = e.target.closest && e.target.closest('[data-actif]'); if (!cb) return;
+  const p = people.find(x => x.id === cb.dataset.actif); if (!p) return;
+  p.off = !cb.checked; savePeople(); renderPeople(); renderProfileBar(); if (typeof renderSearch === 'function') renderSearch(); track('invite-actif');
+  const noms = actifs().map(x => x.name).join(', ');
+  $('#me-msg').innerHTML = `<b>✓ ${PL('C’est noté.','Noted.')}</b> ${PL('Les prochains scans tiendront compte de : ','Next scans will take into account: ')}<b>${esc(noms)}</b>.`;
+});
 function renderProfileBar(){
   const el = $('#profilebar'); if (!el) return;
   const m = me(), names = m.profiles.map(p => PROFILES[p].n);
+  if (people.length > 1){
+    const a = actifs(), pause = people.length - a.length;
+    el.innerHTML = `<span>✓ ${PL('Scans pour : ','Scanning for: ')}<b>${esc(a.map(p => p.name).join(', '))}</b>${pause ? `<small style="display:block">${PL(pause > 1 ? pause + ' invités en pause' : '1 invité en pause', pause > 1 ? pause + ' guests paused' : '1 guest paused')}</small>` : ''}</span><button id="edit-invites" aria-label="${PL('Choisir qui est présent','Choose who is present')}"><span>${PL('Changer','Change')}</span><span class="pen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span></button>`;
+    return;
+  }
   el.innerHTML = `<span>${PL('Mon profil : ','My profile: ')}<b>${esc(names.join(', ') || PL('sans contrainte','no restrictions'))}</b></span><button id="edit-profile" aria-label="${PL('Modifier mon profil','Edit my profile')}"><span>${PL('Modifier','Edit')}</span><span class="pen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span></button>`;
 }
 function openProfile(){
@@ -868,7 +882,7 @@ function openProfile(){
   show('table'); const d = $('#me-panel'); d.open = true;
   setTimeout(() => d.scrollIntoView({behavior: 'smooth', block: 'start'}), 50);
 }
-document.addEventListener('click', e => { if (e.target.closest('#edit-profile')) openProfile(); });
+document.addEventListener('click', e => { if (e.target.closest('#edit-profile')) openProfile(); if (e.target.closest('#edit-invites')) goTo('table', '#invites'); });
 function compareBlock(ev){
   if (ev.empty) return '';
   const rows = Object.keys(PROFILES).filter(p => !['info','none','sens','cycle','fer','allergie','restr','enfant','diet','additif'].includes(PROFILES[p].kind)).map(p => {
@@ -977,8 +991,8 @@ function renderResult(ev){
   h += cycleBlock(ev, m);
   h += antiBlock(ev, m);
 
-  if (people.length > 1){
-    h += `<h3>${T('À la tablée')}</h3><ul class="table-list">` + people.map(p => {
+  if (actifs().length > 1){
+    h += `<h3>${T('À la tablée')}</h3><ul class="table-list">` + actifs().map(p => {
       const v = personVerdict(ev, p);
       const detail = v.lines.filter(l => l.c != null).map(l => (l.p === 'qualite' ? T('qualité') : PROFILES[l.p].n.toLowerCase())).join(', ');
       return `<li>${dot(v.worst)}<b>${esc(p.name)}</b><span class="muted">${esc(v.worst == null ? T('pas assez de données') : T(v.worst === 0 ? 'plutôt doux' : v.worst === 3 ? 'plutôt à éviter' : 'avec prudence') + ' · ' + detail)}</span></li>`;
@@ -1554,7 +1568,7 @@ function analyseMenu(text){
   const evs = items.map(it => {
     const ev = evaluate({title: it.d ? it.d.n : it.label, subtitle: it.d ? T('Recette probable : {i}. Chaque restaurant a la sienne.', {i: LANG === 'en' ? it.d.n : it.d.i}) : T("D'après la description"), text: it.text, source: 'plat', questions: (it.d ? it.d.q : []).concat(WAITER_QUESTIONS.slice(0, 2))});
     if (LANG === 'en' && it.d) ev.subtitle = T('Recette probable : {i}. Chaque restaurant a la sienne.', {i: ev.foods.map(f => f.n).join(', ').toLowerCase()});
-    const worst = Math.max(...people.map(p => personVerdict(ev, p).worst ?? 0));
+    const worst = Math.max(...actifs().map(p => personVerdict(ev, p).worst ?? 0));
     return {ev, worst, label: it.label};
   }).sort((a, b) => a.worst - b.worst);
   window._menu = evs;
@@ -1679,16 +1693,16 @@ function renderBasket(){
   const evs = basket.map(it => ({it, ev: evaluate(it.args)}));
   h += `<ul class="table-list">` + evs.map(({it, ev}) => `<li style="display:block"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(it.t)}</b><button class="link" data-bdel="${it.id}">${BL('Retirer','Remove')}</button></div>
     <div class="tags"><em>${FAM[it.fam]}</em> <button class="link tol" data-bbio="${it.id}">${it.bio ? BL('Bio ✓','Organic ✓') : BL('Non bio','Not organic')}</button></div>
-    ${(() => { const d = people.map(p => ({p, r: tasteHits(ev, p)})).filter(x => x.r.dislike.length); return d.length ? `<p class="muted" style="margin:4px 0 0;font-size:13px">${esc(d.map(x => x.p.name + ' ' + GL('n’aime pas : ','dislikes: ') + x.r.dislike.join(', ')).join(' · '))}</p>` : ''; })()}
-    <div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px">${people.map(p => `<span style="display:inline-flex;gap:6px;align-items:center;font-size:14px">${dot(personVerdict(ev, p).worst)}${esc(p.name)}</span>`).join('')}</div></li>`).join('') + `</ul>`;
+    ${(() => { const d = actifs().map(p => ({p, r: tasteHits(ev, p)})).filter(x => x.r.dislike.length); return d.length ? `<p class="muted" style="margin:4px 0 0;font-size:13px">${esc(d.map(x => x.p.name + ' ' + GL('n’aime pas : ','dislikes: ') + x.r.dislike.join(', ')).join(' · '))}</p>` : ''; })()}
+    <div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px">${actifs().map(p => `<span style="display:inline-flex;gap:6px;align-items:center;font-size:14px">${dot(personVerdict(ev, p).worst)}${esc(p.name)}</span>`).join('')}</div></li>`).join('') + `</ul>`;
   /* Bilan : de quoi faire un repas, personne par personne */
-  h += `<h3>${BL('De quoi faire un repas ?','Enough for a meal?')}</h3><ul class="table-list">` + people.map(p => {
+  h += `<h3>${BL('De quoi faire un repas ?','Enough for a meal?')}</h3><ul class="table-list">` + actifs().map(p => {
     const ok = {}; evs.forEach(({it, ev}) => { const w = personVerdict(ev, p).worst; if (w == null || w <= 1) ok[it.fam] = true; });
     const meal = ok.prot && ok.leg;
     const miss = ['prot','leg','fec'].filter(f => !ok[f]).map(f => FAM[f].toLowerCase());
     const prof = p.profiles.map(x => PROFILES[x].n).join(', ');
     return `<li>${dot(meal ? 0 : ok.prot || ok.leg ? 1 : 3)}<div><b>${esc(p.name)}</b>${prof ? ` <small style="display:inline">· ${esc(prof)}</small>` : ''}<p class="muted" style="margin:2px 0 0;font-size:14px">${meal ? BL('De quoi faire un repas','Enough for a meal') + (ok.fec ? '' : BL(' (sans féculent adapté)',' (no suitable starch)')) : BL('Il manque : ','Missing: ') + esc(miss.join(', '))}</p></div></li>`;
-  }).join('') + people.filter(hasTsa).map(p => {
+  }).join('') + actifs().filter(hasTsa).map(p => {
     const found = [...new Set(evs.flatMap(({ev}) => sensFor(ev, p).safe))];
     return `<li>${dot(found.length ? 0 : 1)}<div><b>${esc(p.name)}</b> <small style="display:inline">· ${BL('aliments sûrs','safe foods')}</small><p class="muted" style="margin:2px 0 0;font-size:14px">${found.length ? esc(found.join(', ')) : BL('Aucun aliment sûr dans le panier pour l’instant','No safe food in the basket yet')}</p></div></li>`;
   }).join('') + `</ul><p class="source">${BL("Estimation par familles d'aliments, d'après les produits gardés et les profils de chacun. Un produit convient s'il est vert ou jaune pour la personne.","Estimated from food families, the kept products and each person's profiles. A product suits someone if it is green or yellow for them.")}</p>
@@ -2029,10 +2043,10 @@ function profileChecks(name, sel){
 }
 function renderPeople(){
   setTimeout(renderBasket); setTimeout(renderShare); setTimeout(renderTrip);
-  const lignes = people.map((p, i) => `<li><div><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${(p.profiles || []).includes('additifs') ? `<button class="link" data-addf="${esc(p.id)}">${DQ('Additifs','Additives')}</button>` : ''}${hasKid(p) ? `<button class="link" data-kid="${esc(p.id)}">${KQ('Petite enfance','Early childhood')}</button>` : ''}${(p.profiles || []).filter(k => RESTR[k]).map(k => `<button class="link" data-restr="${esc(p.id)}|${k}">${esc(RWHO[k])}</button>`).join('')}${(p.profiles || []).includes('allergies') ? `<button class="link" data-allerg="${esc(p.id)}">${AL_('Allergies','Allergies')}</button>` : ''}<button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasCycle(p) ? `<button class="link" data-cycle="${esc(p.id)}">${CL('Cycle','Cycle')}</button>` : ''}${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`);
+  const lignes = people.map((p, i) => `<li>${i ? `<input type="checkbox" class="actif-cb" data-actif="${esc(p.id)}" ${p.off ? '' : 'checked'} aria-label="${esc((LANG === 'en' ? 'Include in scans: ' : 'Prendre en compte dans les scans : ') + p.name)}" style="width:26px;height:26px;flex:none;accent-color:var(--deep)">` : ''}<div style="flex:1"><b>${esc(p.name)}</b><small>${esc(p.profiles.map(x => PROFILES[x].n).join(' · ') || T('Sans contrainte'))}</small></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${(p.profiles || []).includes('additifs') ? `<button class="link" data-addf="${esc(p.id)}">${DQ('Additifs','Additives')}</button>` : ''}${hasKid(p) ? `<button class="link" data-kid="${esc(p.id)}">${KQ('Petite enfance','Early childhood')}</button>` : ''}${(p.profiles || []).filter(k => RESTR[k]).map(k => `<button class="link" data-restr="${esc(p.id)}|${k}">${esc(RWHO[k])}</button>`).join('')}${(p.profiles || []).includes('allergies') ? `<button class="link" data-allerg="${esc(p.id)}">${AL_('Allergies','Allergies')}</button>` : ''}<button class="link" data-gout="${esc(p.id)}">${GL('Goûts','Tastes')}</button>${hasCycle(p) ? `<button class="link" data-cycle="${esc(p.id)}">${CL('Cycle','Cycle')}</button>` : ''}${hasTsa(p) ? `<button class="link" data-sens="${esc(p.id)}">${XL('Sensoriel','Sensory')}</button>` : ''}${i ? `<button class="link" data-del="${esc(p.id)}">${T('Retirer')}</button>` : '<span class="muted">' + T('vous') + '</span>'}</span></li>`);
   const PI = (f, e) => LANG === 'en' ? e : f;
   $('#me-row').innerHTML = lignes[0] || '';
-  $('#people').innerHTML = lignes.slice(1).join('') || `<li class="soft">${PI('Aucun invité pour l’instant. Ajoutez un membre de la famille ou un ami ci-dessous.','No guests yet. Add a family member or a friend below.')}</li>`;
+  $('#people').innerHTML = (people.length > 1 ? `<li class="soft" style="display:block">${PI('Cochez les invités présents pour les courses ou le repas. Les scans tiendront compte de vous et des personnes cochées.','Tick the guests who are with you for shopping or the meal. Scans will take into account you and the ticked people.')}</li>` : '') + lignes.slice(1).join('') || `<li class="soft">${PI('Aucun invité pour l’instant. Ajoutez un membre de la famille ou un ami ci-dessous.','No guests yet. Add a family member or a friend below.')}</li>`;
   const ib = $('#invites-btn'); if (ib) ib.textContent = PI('Mes invités', 'My guests') + (people.length > 1 ? ' (' + (people.length - 1) + ')' : '');
 }
 $('#people').addEventListener('click', e => {
@@ -2542,7 +2556,7 @@ if (!people){
   });
 } else start();
 
-window.APP = {renderHistory, people: () => people || []};
+window.APP = {renderHistory, people: () => actifs()};
 offlineBadge();
 
 /* Hors ligne : seulement sur un vrai site (GitHub Pages…) */
