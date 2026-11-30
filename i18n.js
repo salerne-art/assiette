@@ -356,6 +356,7 @@ const PAGE_EN = [
   ['#v-food .lead', "For anything without a barcode."],
   ['#search', 'Search for a food: avocado, cod…', 'placeholder'],
   ['#v-table h2', 'My profile'],
+  ['#t-loupe', 'Magnifier: enlarge a label'], ['#t-lpzoom', 'Enlarge'], ['#loupe-lampe', 'Light'], ['#loupe-fige', 'Freeze image'], ['#loupe-close', 'Close'],
   ['#invites .lead', 'The people you shop or share meals with: family, friends. Each scan then gives an answer for everyone.'],
   ['#me-panel summary', 'Edit my profile'],
   ['#me-form .btn', 'Save'],

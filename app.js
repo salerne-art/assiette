@@ -1284,12 +1284,14 @@ async function startScan(){
   const video = $('#video'), vf = $('#viewfinder');
   scanning = true; $('#scan-btn').textContent = T('Arrêter'); vf.classList.add('on'); vf.classList.remove('live');
   status(T('Ouverture de la caméra…'));
-  const live = () => { if (scanning){ vf.classList.add('live'); status(T('Visez le code-barres')); } };
-  video.addEventListener('playing', live, {once: true});
+  /* L'animation ne démarre qu'à la première image réellement affichée par la caméra. */
+  let vu = false;
+  const live = () => { if (scanning && !vu){ vu = true; vf.classList.add('live'); status(T('Visez le code-barres')); } };
+  const premiereImage = () => { if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(() => live()); else video.addEventListener('loadeddata', live, {once: true}); setTimeout(() => { if (video.videoWidth) live(); }, 1500); };
   try {
     if ('BarcodeDetector' in window){
       const det = new BarcodeDetector({formats: ['ean_13','ean_8','upc_a','upc_e']});
-      video.srcObject = await getCam(); await video.play(); if (!video.paused) live();
+      video.srcObject = await getCam(); premiereImage(); await video.play();
       const loop = async () => {
         if (!scanning) return;
         try { const c = await det.detect(video); if (c.length) return found(c[0].rawValue); } catch(e){}
@@ -1299,7 +1301,7 @@ async function startScan(){
     } else {
       if (!window.ZXing) await loadScript('https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js');
       zxing = new ZXing.BrowserMultiFormatReader();
-      video.srcObject = await getCam(); await video.play(); if (!video.paused) live();
+      video.srcObject = await getCam(); premiereImage(); await video.play();
       zxing.decodeFromStream(video.srcObject, video, res => { if (res && scanning) found(res.getText()); });
     }
   } catch(e){
@@ -1316,16 +1318,85 @@ function stopScan(now){
 }
 function found(code){ stopScan(); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} lookup(code); }
 $('#scan-btn').addEventListener('click', startScan);
+/* La caméra commence à s'ouvrir dès que le doigt touche le bouton, avant même qu'il se lève. */
+$('#scan-btn').addEventListener('pointerdown', () => { if (!scanning && navigator.mediaDevices) getCam().catch(() => {}); }, {passive: true});
 $('#code-form').addEventListener('submit', e => { e.preventDefault(); const v = $('#code').value.replace(/\D/g,''); if (v.length >= 8) lookup(v); else status(T('Un code-barres compte 8 ou 13 chiffres.')); });
 
+
+/* ---------- Loupe : agrandir une étiquette avec la caméra, pour lire soi-même ----------
+   Zoom de la caméra quand le téléphone le permet, sinon agrandissement de l'image. Lampe si disponible. Image figeable. */
+(function(){
+  const box = $('#loupe'), v = $('#loupe-video'), z = $('#loupe-zoom'), lampe = $('#loupe-lampe'), fige = $('#loupe-fige');
+  if (!box || !$('#loupe-btn')) return;
+  const EN = () => LANG === 'en';
+  let s = null, piste = null, zoomNatif = false;
+  const appliquer = () => {
+    const k = +z.value;
+    if (zoomNatif && piste){ const c = piste.getCapabilities(); const val = Math.min(c.zoom.max, c.zoom.min + (c.zoom.max - c.zoom.min) * (k - 1) / 4); piste.applyConstraints({advanced: [{zoom: val}]}).catch(() => {}); v.style.transform = ''; }
+    else v.style.transform = 'scale(' + k + ')';
+  };
+  const fermer = () => { box.hidden = true; document.body.classList.remove('sheet-open'); try { v.pause(); } catch(e){} v.srcObject = null; if (s){ s.getTracks().forEach(t => t.stop()); s = null; } piste = null; };
+  $('#loupe-btn').addEventListener('pointerdown', () => { if (!s && navigator.mediaDevices) navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}, height: {ideal: 1080}}}).then(x => { if (!s) s = x; else x.getTracks().forEach(t => t.stop()); }).catch(() => {}); }, {passive: true});
+  $('#loupe-btn').addEventListener('click', async () => {
+    if (typeof stopScan === 'function' && scanning) stopScan(true);
+    box.hidden = false; document.body.classList.add('sheet-open'); fige.setAttribute('aria-pressed', 'false'); fige.textContent = EN() ? 'Freeze image' : 'Figer l’image';
+    try {
+      if (!s) s = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}, height: {ideal: 1080}}});
+      piste = s.getVideoTracks()[0];
+      const c = piste.getCapabilities ? piste.getCapabilities() : {};
+      zoomNatif = !!(c.zoom && c.zoom.max > c.zoom.min);
+      lampe.hidden = !c.torch; lampe.setAttribute('aria-pressed', 'false');
+      v.srcObject = s; await v.play(); appliquer(); track('loupe');
+    } catch(e){ fermer(); status(EN() ? 'The camera is not available here. Allow it in your settings.' : 'La caméra n’est pas accessible ici. Autorisez-la dans les réglages.'); }
+  });
+  z.addEventListener('input', appliquer);
+  lampe.addEventListener('click', () => { const on = lampe.getAttribute('aria-pressed') !== 'true'; if (piste) piste.applyConstraints({advanced: [{torch: on}]}).then(() => lampe.setAttribute('aria-pressed', on)).catch(() => {}); });
+  fige.addEventListener('click', () => { const on = fige.getAttribute('aria-pressed') !== 'true'; fige.setAttribute('aria-pressed', on); if (on){ v.pause(); fige.textContent = EN() ? 'Live again' : 'Reprendre'; } else { v.play(); fige.textContent = EN() ? 'Freeze image' : 'Figer l’image'; } });
+  $('#loupe-close').addEventListener('click', fermer);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !box.hidden) fermer(); });
+})();
 /* ---------- Lecture de texte sur photo (OCR) ---------- */
+
+/* Prépare une photo d'étiquette pour la lecture : redimensionne, passe en gris, étire le contraste,
+   et produit aussi une version noir et blanc (seuil d'Otsu) pour un second essai. Tout se fait sur le téléphone. */
+async function preparerPhoto(file){
+  const bmp = await createImageBitmap(file, {imageOrientation: 'from-image'}).catch(() => createImageBitmap(file));
+  const max = 2200, k = Math.min(1, max / Math.max(bmp.width, bmp.height)), up = Math.max(bmp.width, bmp.height) < 1200 ? 1.8 : 1;
+  const w = Math.round(bmp.width * k * up), h = Math.round(bmp.height * k * up);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const cx = cv.getContext('2d', {willReadFrequently: true}); cx.imageSmoothingQuality = 'high'; cx.drawImage(bmp, 0, 0, w, h);
+  const d = cx.getImageData(0, 0, w, h), p = d.data, g = new Uint8ClampedArray(w * h), hist = new Uint32Array(256);
+  for (let i = 0, j = 0; i < p.length; i += 4, j++){ const v = (p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114) | 0; g[j] = v; hist[v]++; }
+  /* contraste : on ignore 1 % des pixels les plus sombres et les plus clairs (reflets) */
+  const n = w * h, cut = n * 0.01; let lo = 0, hi = 255, acc = 0;
+  for (; lo < 255; lo++){ acc += hist[lo]; if (acc > cut) break; } acc = 0;
+  for (; hi > 0; hi--){ acc += hist[hi]; if (acc > cut) break; }
+  const span = Math.max(1, hi - lo);
+  /* texte clair sur fond sombre : on inverse */
+  let somme = 0; for (let j = 0; j < n; j++) somme += g[j]; const inverse = somme / n < 110;
+  const hs = new Uint32Array(256);
+  for (let i = 0, j = 0; j < n; i += 4, j++){ let v = Math.max(0, Math.min(255, ((g[j] - lo) * 255 / span) | 0)); if (inverse) v = 255 - v; g[j] = v; hs[v]++; p[i] = p[i + 1] = p[i + 2] = v; }
+  cx.putImageData(d, 0, 0); const gris = cv.toDataURL('image/png');
+  let sum = 0; for (let t = 0; t < 256; t++) sum += t * hs[t];
+  let sB = 0, wB = 0, best = 0, seuil = 128;
+  for (let t = 0; t < 256; t++){ wB += hs[t]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += t * hs[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best){ best = v; seuil = t; } }
+  for (let i = 0, j = 0; j < n; i += 4, j++){ const v = g[j] > seuil ? 255 : 0; p[i] = p[i + 1] = p[i + 2] = v; }
+  cx.putImageData(d, 0, 0); const nb = cv.toDataURL('image/png');
+  return {gris, nb};
+}
 async function ocr(file, out, msg){
   msg.textContent = T('Lecture de la photo… (la première fois, cela peut prendre une minute)');
   try {
     if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
-    const r = await Tesseract.recognize(file, LANG === 'en' ? 'eng' : 'fra', {logger: m => { const p = Math.round((m.progress || 0) * 100); const live = document.getElementById('ocr-live');
+    /* Photo préparée avant lecture : taille utile (~2000 px), gris, contraste étiré, reflets atténués.
+       Si la lecture est mauvaise, un second essai en noir et blanc franc. */
+    const prep = await preparerPhoto(file).catch(() => null);
+    const lire = img => Tesseract.recognize(img, LANG === 'en' ? 'eng' : 'fra', {logger: m => { const p = Math.round((m.progress || 0) * 100); const live = document.getElementById('ocr-live');
       const t = m.status === 'recognizing text' ? T('Lecture… {p} %', {p}) : /load/.test(m.status || '') ? (LANG === 'en' ? 'Preparing the reader… ' : 'Préparation de la lecture… ') + p + ' %' : null;
       if (t){ msg.textContent = t; if (live) live.textContent = t; } }});
+    let r = await lire(prep ? prep.gris : file);
+    const score = x => (x.data.confidence || 0) * (x.data.text.split(/\s+/).filter(w => /^[a-zà-ÿœæ'’-]{3,}$/i.test(w)).length + 1);
+    if (prep && (r.data.confidence || 0) < 70){ try { const r2 = await lire(prep.nb); if (score(r2) > score(r)) r = r2; } catch(e){} }
     const txt = r.data.text.trim(), conf = r.data.confidence || 0;
     const words = txt.split(/[\s,;.:()]+/).filter(Boolean);
     const good = words.filter(w => /^[a-zà-ÿœæ'’-]{3,}$/i.test(w)).length / Math.max(words.length, 1);
