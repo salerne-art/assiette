@@ -1298,8 +1298,29 @@ async function getCam(){
 }
 /* Sans détecteur intégré, on prépare la bibliothèque de lecture à l'avance */
 if (!('BarcodeDetector' in window)) setTimeout(() => { if (!window.ZXing) loadScript('https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js').catch(() => {}); }, 2500);
+/* ---------- Appli installée depuis Google Play ou l'App Store : lecteur de code-barres natif du téléphone ----------
+   Ouverture quasi immédiate. Dans le navigateur, rien ne change : on garde la caméra web ci-dessous. */
+const natif = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const BS = () => natif() && window.Capacitor.Plugins ? window.Capacitor.Plugins.BarcodeScanner : null;
+async function scanNatif(){
+  const s = BS(); if (!s) return false;
+  try {
+    if (window.Capacitor.getPlatform() === 'android'){
+      const m = await s.isGoogleBarcodeScannerModuleAvailable().catch(() => ({available: true}));
+      if (!m.available){ s.installGoogleBarcodeScannerModule().catch(() => {}); return false; }
+    }
+    const r = await s.scan({formats: ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E'], autoZoom: true});
+    const c = r && r.barcodes && r.barcodes[0];
+    if (c && (c.rawValue || c.displayValue)){ try { navigator.vibrate && navigator.vibrate(60); } catch(e){} track('scan-natif'); lookup(c.rawValue || c.displayValue); }
+    return true;
+  } catch(e){
+    /* Scan annulé par la personne : on ne fait rien. Autre erreur : on passe à la caméra web. */
+    return /cancel/i.test(String(e && (e.message || e.code || e))) ? true : false;
+  }
+}
 async function startScan(){
   if (scanning) return stopScan(true);
+  if (BS() && await scanNatif()) return;
   const video = $('#video'), vf = $('#viewfinder');
   scanning = true; $('#scan-btn').textContent = T('Arrêter'); vf.classList.add('on'); vf.classList.remove('live');
   status(T('Ouverture de la caméra…'));
@@ -1338,7 +1359,7 @@ function stopScan(now){
 function found(code){ stopScan(); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} lookup(code); }
 $('#scan-btn').addEventListener('click', startScan);
 /* La caméra commence à s'ouvrir dès que le doigt touche le bouton, avant même qu'il se lève. */
-$('#scan-btn').addEventListener('pointerdown', () => { if (!scanning && navigator.mediaDevices) getCam().catch(() => {}); }, {passive: true});
+$('#scan-btn').addEventListener('pointerdown', () => { if (!scanning && !BS() && navigator.mediaDevices) getCam().catch(() => {}); }, {passive: true});
 $('#code-form').addEventListener('submit', e => { e.preventDefault(); const v = $('#code').value.replace(/\D/g,''); if (v.length >= 8) lookup(v); else status(T('Un code-barres compte 8 ou 13 chiffres.')); });
 
 
@@ -2654,5 +2675,5 @@ window.APP = {renderHistory, people: () => actifs()};
 offlineBadge();
 
 /* Hors ligne : seulement sur un vrai site (GitHub Pages…) */
-try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(e){}
+try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(e){}
 }
