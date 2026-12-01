@@ -2677,3 +2677,54 @@ offlineBadge();
 /* Hors ligne : seulement sur un vrai site (GitHub Pages…) */
 try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(e){}
 }
+
+/* ---------- Rappels cliquables ----------
+   Toute mention entre guillemets d'une rubrique de l'appli (« Ma liste », « Mon cycle »…)
+   devient un lien qui y mène directement, partout où elle apparaît. */
+(function(){
+  const LIENS = {
+    'ma liste': 'sens', 'my list': 'sens',
+    'mes allergies': 'allergies', 'my allergies': 'allergies',
+    "j'ai réagi": 'reagi', 'j’ai réagi': 'reagi', 'i reacted': 'reagi',
+    'lexique': 'lexique', 'glossary': 'lexique',
+    'préparer un voyage': 'voyage', 'prepare a trip': 'voyage',
+    'mon profil': 'profil', 'my profile': 'profil',
+    'mes invités': 'table', 'my guests': 'table',
+    'mon cycle': 'cycle', 'my cycle': 'cycle', 'phase estimée': 'cycle', 'estimated phase': 'cycle',
+    'mon carnet de bien-être': 'carnet', 'mon carnet': 'carnet', 'my wellbeing journal': 'carnet', 'my journal': 'carnet',
+    'mon statut': 'statut', 'my status': 'statut',
+    'mon petit kit': 'kit', 'my kit': 'kit',
+    'ma journée': 'journee', 'my day': 'journee',
+    'magasins autour de moi': 'carte', 'shops around me': 'carte',
+    'mentions légales': 'mentions', 'legal notice': 'mentions'
+  };
+  const RE = /([«“]\s?)([^«»“”]{2,40}?)(\s?[»”])/g;
+  const INTERDIT = 'BUTTON,A,LABEL,TEXTAREA,INPUT,SELECT,OPTION,SCRIPT,STYLE,NAV,SUMMARY';
+  const cle = s => s.toLowerCase().replace(/\s*›$/, '').replace(/\s+/g, ' ').trim();
+  function traiter(racine){
+    if (!racine || racine.nodeType !== 1 || racine.closest(INTERDIT)) return;
+    const w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT, {acceptNode: n => (/[«“]/.test(n.nodeValue) && !n.parentElement.closest(INTERDIT)) ? 1 : 3});
+    const nodes = []; let n; while ((n = w.nextNode())) nodes.push(n);
+    nodes.forEach(t => {
+      const v = t.nodeValue; let m, last = 0, frag = null; RE.lastIndex = 0;
+      while ((m = RE.exec(v))){
+        const k = LIENS[cle(m[2])]; if (!k) continue;
+        frag = frag || document.createDocumentFragment();
+        frag.append(v.slice(last, m.index));
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'link rlink'; b.dataset.hub = k; b.textContent = m[0];
+        frag.append(b); last = m.index + m[0].length;
+      }
+      if (frag){ frag.append(v.slice(last)); t.replaceWith(frag); }
+    });
+  }
+  let file = new Set(), prevu = false;
+  const obs = new MutationObserver(ms => {
+    ms.forEach(m => m.addedNodes.forEach(x => { if (x.nodeType === 1) file.add(x); else if (x.nodeType === 3 && x.parentElement) file.add(x.parentElement); }));
+    if (!prevu){ prevu = true; requestAnimationFrame(() => { prevu = false; const f = [...file]; file = new Set(); obs.disconnect(); f.forEach(traiter); obs.observe(document.body, {childList: true, subtree: true}); }); }
+  });
+  /* Un lien dans une fiche ouverte la referme avant d'ouvrir la rubrique */
+  document.addEventListener('click', e => { const r = document.getElementById('result'); if (e.target.closest('.rlink') && r && !r.hidden){ r.hidden = true; document.body.classList.remove('sheet-open'); } }, true);
+  const go = () => { traiter(document.body); obs.observe(document.body, {childList: true, subtree: true}); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();

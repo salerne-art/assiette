@@ -170,29 +170,29 @@ window.PROCESS_WORDS = ["arome","aromes","sirop de glucose","dextrose","maltodex
 
 /* Profils. kind : "hist" (jauge histamine) ou "nut" (nutrition) */
 window.PROFILES = {
+  libre: {n:"Sans contrainte", kind:"none", d:"Seule la jauge qualité s'affiche."},
+  healthy: {n:"Corps healthy", kind:"info", d:"Calories, sucres, gras et fibres, simplement pour savoir. Aucun objectif, aucune injonction."},
+  sanssucre: {n:"Sans sucre ajouté", kind:"diet", d:"Sucre, sirops, dextrose, maltodextrine… Les sucres naturellement présents (fruit, lait) ne sont pas comptés."},
+  ceto: {n:"Cétogène", kind:"nut", d:"Glucides pour 100 g."},
+  sansgluten: {n:"Sans gluten", kind:"diet", d:"Blé, seigle, orge, épeautre, kamut, malt… repérés, y compris dans les mentions de traces."},
+  sanslactose: {n:"Sans lactose", kind:"diet", d:"Lait, crème, lactosérum, poudre de lait… Les fromages affinés et le beurre en contiennent très peu."},
+  vegan: {n:"Végane", kind:"diet", d:"Aucun ingrédient d'origine animale : viande, poisson, lait, œuf, miel, gélatine, carmin, cire d'abeille…"},
+  additifs: {n:"Additifs, conservateurs", kind:"additif", d:"Choisissez les familles d'additifs à éviter, ou écrivez directement vos codes E."},
   allergies: {n:"Mes allergies", kind:"allergie", d:"Une ou plusieurs allergies connues (arachide, lait, nickel, poussière…). Repérées dans les aliments, les plats, les soins, le maquillage et les produits de la maison."},
   saisonnier: {n:"Allergie saisonnière", kind:"hist", d:"Pendant les pics de pollen, alléger la charge d'histamine du repas."},
   intolerance: {n:"Intolérance à l'histamine", kind:"hist", d:"Seuils intermédiaires, d'après la liste SIGHI."},
   mastocytose: {n:"Mastocytose, SAMA", kind:"hist", d:"Le plus prudent : additifs et ultra-transformation comptent aussi."},
-  vegan: {n:"Végane", kind:"diet", d:"Aucun ingrédient d'origine animale : viande, poisson, lait, œuf, miel, gélatine, carmin, cire d'abeille…"},
   coeliaque: {n:"Maladie cœliaque", kind:"diet", d:"Le plus strict : blé, seigle, orge, épeautre, kamut, malt, avoine non garantie sans gluten, et aussi les mentions « traces de gluten »."},
-  sansgluten: {n:"Sans gluten", kind:"diet", d:"Blé, seigle, orge, épeautre, kamut, malt… repérés, y compris dans les mentions de traces."},
-  sanslactose: {n:"Sans lactose", kind:"diet", d:"Lait, crème, lactosérum, poudre de lait… Les fromages affinés et le beurre en contiennent très peu."},
-  sanssucre: {n:"Sans sucre ajouté", kind:"diet", d:"Sucre, sirops, dextrose, maltodextrine… Les sucres naturellement présents (fruit, lait) ne sont pas comptés."},
-  additifs: {n:"Additifs, conservateurs", kind:"additif", d:"Choisissez les familles d'additifs à éviter, ou écrivez directement vos codes E."},
-  enfant: {n:"Petite enfance", kind:"enfant", d:"Repères de Santé publique France selon l'âge, nouveaux aliments repérés dans les petits pots, et carnet des réactions (coliques, rougeurs…)."},
-  enceinte: {n:"Enceinte", kind:"restr", d:"Notez ce que votre médecin ou votre sage-femme vous a indiqué d'éviter : l'appli le repère dans les aliments, les plats et les soins."},
-  premeno: {n:"Préménopause, ménopause", kind:"restr", d:"Notez ce que votre médecin vous a conseillé, ou ce que vous avez observé vous-même : l'appli le repère pour vous."},
-  traitement: {n:"Traitement en cours", kind:"restr", d:"Notez les aliments que votre médecin ou votre pharmacien vous a demandé d'éviter avec votre traitement : l'appli les repère dans les aliments, les plats et les recettes."},
-  complements: {n:"Mes compléments alimentaires", kind:"restr", d:"Notez les compléments que vous prenez : l'appli vous signale un cumul quand un produit en contient déjà (caféine, vitamine D, fer…)."},
-  ceto: {n:"Cétogène", kind:"nut", d:"Glucides pour 100 g."},
-  healthy: {n:"Corps healthy", kind:"info", d:"Calories, sucres, gras et fibres, simplement pour savoir. Aucun objectif, aucune injonction."},
   diabete: {n:"Diabète", kind:"info", d:"Les glucides par portion, clairement. Aucun calcul de dose : on suit les conseils de son équipe soignante."},
   fer: {n:"Carence en fer", kind:"fer", d:"Fer héminique ou non, et ce qui aide ou freine son absorption. Simple repère : suivez les conseils de votre médecin."},
   anti: {n:"Alimentation anti-inflammatoire", kind:"nut", d:"Ce qui soutient (oméga-3, légumes, fruits colorés, légumineuses, huile d’olive) et ce qui est à limiter (sucres, charcuterie, ultra-transformé)."},
   cycle: {n:"Cycle menstruel", kind:"cycle", d:"Repères doux selon la phase du cycle, adaptés au SOPK ou au syndrome prémenstruel, et ce que vous voulez éviter à chaque période. Rien de médical."},
-  tsa: {n:"TSA, sensibilités sensorielles", kind:"sens", d:"Aliments sûrs, textures aimées ou refusées. Sans jugement : chacun son rythme."},
-  libre: {n:"Sans contrainte", kind:"none", d:"Seule la jauge qualité s'affiche."}
+  premeno: {n:"Préménopause, ménopause", kind:"restr", d:"Notez ce que votre médecin vous a conseillé, ou ce que vous avez observé vous-même : l'appli le repère pour vous."},
+  enceinte: {n:"Enceinte", kind:"restr", d:"Notez ce que votre médecin ou votre sage-femme vous a indiqué d'éviter : l'appli le repère dans les aliments, les plats et les soins."},
+  enfant: {n:"Petite enfance", kind:"enfant", d:"Repères de Santé publique France selon l'âge, nouveaux aliments repérés dans les petits pots, et carnet des réactions (coliques, rougeurs…)."},
+  traitement: {n:"Traitement en cours", kind:"restr", d:"Notez les aliments que votre médecin ou votre pharmacien vous a demandé d'éviter avec votre traitement : l'appli les repère dans les aliments, les plats et les recettes."},
+  complements: {n:"Mes compléments alimentaires", kind:"restr", d:"Notez les compléments que vous prenez : l'appli vous signale un cumul quand un produit en contient déjà (caféine, vitamine D, fer…)."},
+  tsa: {n:"TSA, sensibilités sensorielles", kind:"sens", d:"Aliments sûrs, textures aimées ou refusées. Sans jugement : chacun son rythme."}
 };
 
 /* Plats courants : ingrédients PROBABLES (une recette varie d'un restaurant à l'autre).
