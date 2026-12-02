@@ -210,6 +210,7 @@ const PROF_EN = {
   vegan: ["Vegan","No animal ingredients: meat, fish, milk, egg, honey, gelatine, carmine, beeswax…"],
   coeliaque: ["Coeliac disease","The strictest: wheat, rye, barley, spelt, kamut, malt, oats not certified gluten-free, and “traces of gluten” warnings too."],
   sansgluten: ["Gluten-free","Wheat, rye, barley, spelt, kamut, malt… spotted, including in trace warnings."],
+  fodmap: ["Low FODMAP","Wheat, onion, garlic, pulses, milk, honey, apple, polyols (sorbitol…) spotted. Portion size matters, according to Monash University."],
   sanslactose: ["Lactose-free","Milk, cream, whey, milk powder… Aged cheeses and butter contain very little."],
   sanssucre: ["No added sugar","Sugar, syrups, dextrose, maltodextrin… Sugars naturally present (fruit, milk) are not counted."],
   additifs: ["Additives, preservatives","Choose the additive families to avoid, or type your E numbers directly."],

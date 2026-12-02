@@ -415,11 +415,13 @@ const DIET = {
           ex: ['sans gluten','gluten free','ble noir','sarrasin','avoine sans gluten','gluten free oats'], ok: /never-matches/, note: DQ('Le logo de l’épi barré et la mention « sans gluten » garantissent moins de 20 mg/kg. Au restaurant, le risque vient surtout de la contamination en cuisine : à signaler en commandant.','The crossed-grain logo and the “gluten-free” claim guarantee less than 20 mg/kg. In restaurants, the risk is mostly cross-contamination in the kitchen: mention it when ordering.')},
   sanslactose: {k: ['lait','lait entier','lait ecreme','lait en poudre','poudre de lait','lactose','lactoserum','petit lait','babeurre','creme','creme fraiche','yaourt','fromage frais','fromage blanc','lait concentre','ricotta','mascarpone','milk','milk powder','whey','cream','buttermilk','yogurt'],
           ex: ['sans lactose','lactose free','lait de coco','lait d amande','lait d avoine','lait de riz','lait de soja','creme de coco','beurre de cacao','coconut milk','oat milk','almond milk','soy milk'], ok: /no-lactose|lactose-free|sans-lactose/, note: DQ('Le beurre et les fromages affinés (comté, parmesan…) en contiennent très peu : beaucoup de personnes les tolèrent.','Butter and aged cheeses (comté, parmesan…) contain very little: many people tolerate them.')},
+  fodmap: {k: ['ble','froment','seigle','orge','epeautre','farine de ble','semoule de ble','couscous','boulgour','oignon','oignons','ail','echalote','poireau','inuline','chicoree','fibres de chicoree','fructo oligosaccharides','artichaut','asperge','pois chiches','lentilles','haricots rouges','haricots blancs','feves','graines de soja','lait','lait en poudre','poudre de lait','lactose','lactoserum','creme','yaourt','fromage frais','fromage blanc','ricotta','miel','fructose','sirop de fructose','sirop de glucose fructose','sirop d agave','pomme','pommes','poire','poires','mangue','pasteque','cerise','cerises','abricot','prune','champignon','champignons','chou fleur','sorbitol','mannitol','xylitol','maltitol','isomalt','e420','e421','e953','e965','e966','e967','wheat','rye','barley','onion','garlic','shallot','leek','inulin','chicory','chickpeas','lentils','milk','lactose','whey','honey','apple','pear','mango','mushroom','cauliflower'],
+          ex: ['sans lactose','lactose free','ble noir','sarrasin','pomme de terre','pommes de terre','fecule de pomme de terre','huile infusee a l ail','lait de coco','lait d amande','lait de riz','creme de coco','beurre de cacao','sucre de pomme','potato'], ok: /never-matches/, note: DQ('Les FODMAP dépendent surtout de la quantité : une petite portion passe souvent. D’après l’université Monash, ce régime se suit quelques semaines, idéalement accompagné, avant de réintroduire les aliments un à un.','FODMAPs depend mostly on portion size: a small serving is often fine. According to Monash University, this diet is followed for a few weeks, ideally with support, before reintroducing foods one by one.')},
   sanssucre: {k: ['sucre','sucres','saccharose','sucre de canne','cassonade','vergeoise','sucre glace','sirop de glucose','glucose','sirop de glucose fructose','fructose','dextrose','maltodextrine','sucre inverti','sirop de sucre inverti','sirop de mais','sirop d agave','sirop d erable','sirop de riz','melasse','caramel','sugar','cane sugar','glucose syrup','dextrose','maltodextrin','corn syrup','invert sugar'],
           ex: ['sans sucre ajoute','sans sucres ajoutes','no added sugar','sucres naturellement presents'], ok: /no-added-sugar|sans-sucres-ajoutes/}
 };
 Object.values(DIET).forEach(d => { d.keys = d.k.map(w => ' ' + norm(w).trim() + ' '); d.exs = d.ex.map(w => ' ' + norm(w).trim() + ' ').sort((a, b) => b.length - a.length); });
-const DIET_N = {coeliaque: DQ('Maladie cœliaque','Coeliac disease'), vegan: DQ('Végane','Vegan'), sansgluten: DQ('Sans gluten','Gluten-free'), sanslactose: DQ('Sans lactose','Lactose-free'), sanssucre: DQ('Sans sucre ajouté','No added sugar')};
+const DIET_N = {coeliaque: DQ('Maladie cœliaque','Coeliac disease'), vegan: DQ('Végane','Vegan'), sansgluten: DQ('Sans gluten','Gluten-free'), sanslactose: DQ('Sans lactose','Lactose-free'), sanssucre: DQ('Sans sucre ajouté','No added sugar'), fodmap: DQ('Pauvre en FODMAP','Low FODMAP')};
 function dietCheck(k, text){
   const d = DIET[k]; let t = ' ' + norm(text).trim() + ' ';
   d.exs.forEach(x => { t = t.split(x).join(' '); });
@@ -1067,6 +1069,7 @@ $('#result-body').addEventListener('click', e => {
     return;
   }
   if (e.target.closest('#trust')){
+    if (!MEMBRE.peut('membre') && !isTrusted(lastEv.code)){ const b = e.target.closest('#trust'); if (!b.nextElementSibling || !b.nextElementSibling.dataset.teaser){ b.insertAdjacentHTML('afterend', '<div data-teaser="1">' + MEMBRE.teaser(LANG === 'en' ? 'Remembering your trusted products' : 'Mémoriser vos produits de confiance') + '</div>'); } return; }
     toggleTrust(lastEv); const b = e.target.closest('#trust'); b.textContent = isTrusted(lastEv.code) ? (LANG === 'en' ? 'My trusted product ✓' : 'Mon produit de confiance ✓') : (LANG === 'en' ? 'Add to my trusted products' : 'Ajouter à mes produits de confiance'); return;
   }
   if (e.target.closest('#keep')){
@@ -1309,13 +1312,24 @@ async function scanNatif(){
       const m = await s.isGoogleBarcodeScannerModuleAvailable().catch(() => ({available: true}));
       if (!m.available){ s.installGoogleBarcodeScannerModule().catch(() => {}); return false; }
     }
-    const r = await s.scan({formats: ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E'], autoZoom: true});
+    const r = await s.scan({autoZoom: true});
     const c = r && r.barcodes && r.barcodes[0];
-    if (c && (c.rawValue || c.displayValue)){ try { navigator.vibrate && navigator.vibrate(60); } catch(e){} track('scan-natif'); lookup(c.rawValue || c.displayValue); }
+    const code = c ? String(c.rawValue || c.displayValue || '').replace(/\D/g, '') : '';
+    if (!code){ status(LANG === 'en' ? 'No barcode read. Try again, or photograph the ingredient list.' : 'Aucun code-barres lu. Réessayez, ou photographiez la liste d’ingrédients.'); return true; }
+    try { navigator.vibrate && navigator.vibrate(60); } catch(e){}
+    track('scan-natif');
+    status((LANG === 'en' ? 'Barcode read: ' : 'Code lu : ') + code);
+    /* Laisse l'écran de l'appli revenir au premier plan avant de chercher le produit */
+    await new Promise(ok => setTimeout(ok, 250));
+    try { await lookup(code); }
+    catch(err){ status((LANG === 'en' ? 'Search failed: ' : 'La recherche a échoué : ') + (err && err.message || err)); }
     return true;
   } catch(e){
-    /* Scan annulé par la personne : on ne fait rien. Autre erreur : on passe à la caméra web. */
-    return /cancel/i.test(String(e && (e.message || e.code || e))) ? true : false;
+    const msg = String(e && (e.message || e.code || e));
+    /* Scan annulé par la personne : on ne fait rien. Autre erreur : on l'affiche, puis on passe à la caméra web. */
+    if (/cancel/i.test(msg)) return true;
+    status((LANG === 'en' ? 'Scanner: ' : 'Lecteur : ') + msg);
+    return false;
   }
 }
 async function startScan(){
@@ -1496,7 +1510,7 @@ async function handleIngPhoto(f){
   const ok = await ocr(f, $('#ing-text'), $('#ing-msg'));
   closeSheet();
   const pf = pendingFresh();
-  if (ok && pf){
+  if (ok && pf && MEMBRE.peut('membre')){
     const en = LANG === 'en';
     const m = {u: pf.u, title: pf.title || pf.name || (en ? 'Photographed product' : 'Produit photographié'), img: pf.img || pf.front || await thumbOf(f), text: $('#ing-text').value, d: Date.now()};
     memoSave(pf.code, m); PENDING = null; track('produit-memorise');
@@ -2133,6 +2147,7 @@ document.addEventListener('click', e => {
   if (k === 'cycle'){ if (!m.profiles.includes('cycle')){ m.profiles.push('cycle'); savePeople(); renderPeople(); renderProfileBar(); } return cycleEditor(m.id); }
   if (k === 'table') return goTo('table', '#invites');
   if (k === 'panier') return goTo('table', '#panier');
+  if ((k === 'courses' || k === 'partage') && !MEMBRE.peut('membre')){ $('#result-body').innerHTML = `<h2>${k === 'courses' ? HL('Courses de mes recettes','My recipes’ shopping') : HL('Mes produits de confiance','My trusted products')}</h2>` + MEMBRE.teaser(HL('Mémoriser vos produits et préparer vos courses avec eux','Remembering your products and shopping with them')); $('#result').hidden = false; document.body.classList.add('sheet-open'); return; }
   if (k === 'courses') return renderRecipeLists();
   if (k === 'contact'){ location.href = 'mailto:' + (window.CONTACT_EMAIL || 'justeuneassiette@gmail.com') + '?subject=' + encodeURIComponent(HL('Contact Juste une Assiette','Contact Juste une Assiette')); return; }
   if (k === 'mentions') return goTo('info', '#mentions');
@@ -2728,3 +2743,6 @@ try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !(wi
   const go = () => { traiter(document.body); obs.observe(document.body, {childList: true, subtree: true}); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
+
+/* Appli native : toute erreur imprévue s'affiche dans la barre d'état au lieu de passer inaperçue */
+if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) window.addEventListener('unhandledrejection', e => { try { const m = e.reason && (e.reason.message || e.reason); const el = document.getElementById('scan-status'); if (m && el) el.textContent = 'Erreur : ' + m; } catch(err){} });

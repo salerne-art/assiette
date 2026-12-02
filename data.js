@@ -176,6 +176,7 @@ window.PROFILES = {
   ceto: {n:"Cétogène", kind:"nut", d:"Glucides pour 100 g."},
   sansgluten: {n:"Sans gluten", kind:"diet", d:"Blé, seigle, orge, épeautre, kamut, malt… repérés, y compris dans les mentions de traces."},
   sanslactose: {n:"Sans lactose", kind:"diet", d:"Lait, crème, lactosérum, poudre de lait… Les fromages affinés et le beurre en contiennent très peu."},
+  fodmap: {n:"Pauvre en FODMAP", kind:"diet", d:"Blé, oignon, ail, légumineuses, lait, miel, pomme, polyols (sorbitol…) repérés. Tout dépend de la quantité, d'après l'université Monash."},
   vegan: {n:"Végane", kind:"diet", d:"Aucun ingrédient d'origine animale : viande, poisson, lait, œuf, miel, gélatine, carmin, cire d'abeille…"},
   additifs: {n:"Additifs, conservateurs", kind:"additif", d:"Choisissez les familles d'additifs à éviter, ou écrivez directement vos codes E."},
   allergies: {n:"Mes allergies", kind:"allergie", d:"Une ou plusieurs allergies connues (arachide, lait, nickel, poussière…). Repérées dans les aliments, les plats, les soins, le maquillage et les produits de la maison."},
