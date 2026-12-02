@@ -1304,7 +1304,9 @@ if (!('BarcodeDetector' in window)) setTimeout(() => { if (!window.ZXing) loadSc
 /* ---------- Appli installée depuis Google Play ou l'App Store : lecteur de code-barres natif du téléphone ----------
    Ouverture quasi immédiate. Dans le navigateur, rien ne change : on garde la caméra web ci-dessous. */
 const natif = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-const BS = () => natif() && window.Capacitor.Plugins ? window.Capacitor.Plugins.BarcodeScanner : null;
+/* Lecteur Google désactivé : dans l'appli Android, il lisait le code sans rendre la main. On garde le scanner de la version web (barre rouge), qui fonctionne partout. */
+const SCANNER_GOOGLE = false;
+const BS = () => SCANNER_GOOGLE && natif() && window.Capacitor.Plugins ? window.Capacitor.Plugins.BarcodeScanner : null;
 async function scanNatif(){
   const s = BS(); if (!s) return false;
   try {
