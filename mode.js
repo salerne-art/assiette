@@ -342,9 +342,9 @@ function petTools(){
 }
 function petList(){
   const a = pets();
-  sheet(`<h2>${L('Mes animaux','My pets')}</h2><p class="lead">${L('Une fiche par animal : le scan tient compte de son espèce, de son âge, de ses allergies et de ce qu’il doit éviter.','One card per pet: scans take its species, age, allergies and foods to avoid into account.')}</p>` +
+  sheet(`<h2>${L('Mes animaux de compagnie','My pets')}</h2><p class="lead">${L('Une fiche par animal : le scan tient compte de son espèce, de son âge, de ses allergies et de ce qu’il doit éviter.','One card per pet: scans take its species, age, allergies and foods to avoid into account.')}</p>` +
     (a.length ? a.map(p => `<div class="soft" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span><b>${esc(p.nom)}</b> · ${esc(espName(p))}${p.age ? ' · ' + esc((AGES.find(x => x[0] === p.age) || ['', ''])[1]) : ''}</span><span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="link" data-pets="edit" data-pid="${p.id}">${L('Modifier','Edit')}</button><button class="link" data-pets="suivi" data-pid="${p.id}">${L('Silhouette','Body shape')}</button><button class="link" data-pets="reag" data-pid="${p.id}">${L('Réactions','Reactions')}</button></span></div>`).join('') : `<div class="soft">${L('Aucun animal pour l’instant.','No pet yet.')}</div>`) +
-    `<button class="btn" data-pets="edit" data-pid="">${a.length ? L('+ Animal supplémentaire','+ Another pet') : L('+ Ajouter mon animal','+ Add my pet')}</button>`);
+    `<button class="btn" data-pets="edit" data-pid="">${a.length ? L('+ Animal de compagnie supplémentaire','+ Another pet') : L('+ Ajouter mon animal de compagnie','+ Add my pet')}</button>`);
 }
 function petForm(id){
   const p = pets().find(x => x.id === id) || {id: '', nom: '', esp: 'chien', age: 'adulte', steril: false, allerg: '', evite: ''};
@@ -437,5 +437,73 @@ document.addEventListener('submit', e => {
 });
 function refreshPetTools(){ try { document.dispatchEvent(new Event('univers')); } catch(e){} const sub = $('#univers-sub'); const old = sub && sub.querySelector('[data-pets="list"]'); if (old) old.parentElement.outerHTML = petTools(); }
 
-window.MODE = {petTools, petList, modeTools, lookup, analyseText, renderLexique: renderModeLexique, fibreOfDay, parseLabel, shares};
+/* ---------- Animaux : « Sa gamelle », repas fait maison ou BARF ----------
+   Ingrédients tapés ou dictés, quantités facultatives. L'appli repère les dangers, montre l'équilibre par grandes
+   familles et rappelle l'hygiène de la viande crue. Elle ne dit jamais qu'une ration est « complète » :
+   l'équilibre fin (calcium, vitamines…) demande les quantités exactes et l'avis d'un vétérinaire nutritionniste. */
+const GFAM = [
+  {id: 'viande', n: L('Viande ou poisson','Meat or fish'), k: MEAT.map(x => x.trim()).concat(['steak','hache','steak hache','escalope','filet','muscle','minced','mince'])},
+  {id: 'os', n: L('Os charnus','Raw meaty bones'), k: ['os','os charnus','carcasse','cou de','cous de','ailes','aile','manchon','queue de','bone','bones','neck','wing']},
+  {id: 'abats', n: L('Abats (dont le foie)','Offal (incl. liver)'), k: ['foie','rognon','rognons','coeur','coeurs','gesier','gesiers','rate','abats','poumon','liver','kidney','heart','offal','tripes','panse']},
+  {id: 'legumes', n: L('Légumes ou fruits','Vegetables or fruit'), k: ['carotte','carottes','courgette','courgettes','haricot vert','haricots verts','epinard','epinards','brocoli','potiron','courge','citrouille','legume','legumes','pomme','poire','myrtille','myrtilles','salade','concombre','vegetable','vegetables','carrot','courgette','zucchini','spinach','pumpkin']},
+  {id: 'feculents', n: L('Féculents','Starches'), k: ['riz','pates','pomme de terre','pommes de terre','patate douce','flocons d avoine','avoine','quinoa','semoule','rice','pasta','potato','sweet potato','oats']}
+].map(f => ({...f, keys: f.k.map(norm)}));
+const OS_CUITS = ['os cuit','os cuits','os de poulet cuit','cooked bone','cooked bones'].map(norm);
+function gamelleBtn(){ return `<button class="btn alt" data-gam="open" style="margin-top:10px">${L('Sa gamelle : repas fait maison ou BARF','Their bowl: home-made or raw (BARF) meal')}</button>`; }
+function gamelleForm(){
+  if (window.MEMBRE && !MEMBRE.peut('membre')){ sheet(`<h2>${L('Sa gamelle','Their bowl')}</h2>` + MEMBRE.teaser(L('L’analyse des repas faits maison de vos animaux','Home-made pet meal analysis'), 'n')); return; }
+  const a = pets();
+  sheet(`<h2>${L('Sa gamelle','Their bowl')}</h2>
+    <p class="lead">${L('Pour les repas faits maison ou BARF, pas pour les croquettes ni les pâtées du commerce : celles-là se scannent. Écrivez ou dictez ce que vous avez mis dans la gamelle, avec les quantités si vous les avez.','For home-made or raw (BARF) meals, not shop-bought kibble or wet food: those you scan. Type or dictate what went into the bowl, with quantities if you have them.')}</p>
+    ${a.length > 1 ? `<div class="algchips">${a.map((p, i) => `<label class="chip"><input type="radio" name="gam-pet" value="${p.id}" ${i === 0 ? 'checked' : ''}> ${esc(p.nom)}</label>`).join('')}</div>` : ''}
+    <textarea id="gam-text" rows="4" placeholder="${L('Ex. : steak haché 200 g, riz 1 poignée, carottes râpées, foie de volaille 20 g','E.g. minced beef 200 g, rice 1 handful, grated carrot, chicken liver 20 g')}"></textarea>
+    <button type="button" class="btn alt" data-dicte="gam-text" style="display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>${L('Dicter','Dictate')}</button>
+    <p id="cb-dicte-info" class="muted" style="font-size:14px"></p>
+    <button class="btn" data-gam="go">${L('Analyser sa gamelle','Analyse the bowl')}</button>
+    <details class="soft"><summary><b>${L('L’alimentation BARF, qu’est-ce que c’est ?','What is BARF feeding?')}</b></summary>
+      <p>${L('BARF vient de l’anglais « Biologically Appropriate Raw Food », une nourriture crue adaptée à l’animal. C’est une alimentation à base de viande crue, d’os charnus, d’abats et d’un peu de légumes, inspirée de ce que mange un carnivore dans la nature.','BARF stands for “Biologically Appropriate Raw Food”: a diet of raw meat, raw meaty bones, offal and a few vegetables, inspired by what a carnivore eats in the wild.')}</p>
+      <p>${L('Un modèle courant chez ses adeptes : environ 70 % de viande, 10 % d’os charnus, 5 % de foie, 5 % d’autres abats, et le reste en légumes et fruits. C’est un repère parmi d’autres, pas une recommandation vétérinaire.','A common model among its followers: about 70% meat, 10% raw meaty bones, 5% liver, 5% other offal, the rest vegetables and fruit. One guide among others, not a veterinary recommendation.')}</p>
+      <p>${L('Ses adeptes y voient une alimentation plus naturelle. Beaucoup de vétérinaires rappellent qu’une ration faite maison est difficile à bien équilibrer, et que la viande crue demande une hygiène stricte. L’appli vous aide à repérer les dangers et à voir l’équilibre par familles, sans juger votre choix.','Its followers see it as more natural. Many vets point out that a home-made ration is hard to balance well and that raw meat calls for strict hygiene. The app helps you spot dangers and see the balance by food group, without judging your choice.')}</p>
+    </details>`);
+}
+function gamelleResult(text, pid){
+  const t = norm(text), a = pets(), pet = a.find(p => p.id === pid) || a[0];
+  const tox = PET_TOX.filter(x => x.keys.some(k => t.includes(k)));
+  const osCuits = OS_CUITS.some(k => t.includes(k));
+  const fam = GFAM.map(f => ({...f, ok: f.keys.some(k => t.includes(k)) && !(f.id === 'os' && osCuits)}));
+  const viande = fam[0].ok, cru = /\bcru|crue|crus|crues|barf|raw\b/.test(t) || (viande && !/\bcuit|cuite|cuits|cuites|cooked\b/.test(t));
+  const touches = pet ? mots(pet.allerg).concat(mots(pet.evite)).filter(w => t.includes(norm(w))) : [];
+  const c = tox.some(x => x.c === 3) || osCuits || touches.length ? 3 : tox.length ? 2 : 0;
+  const sentence = touches.length ? L('À éviter pour ','To avoid for ') + pet.nom : c === 3 ? L('Un ingrédient dangereux pour l’animal','An ingredient dangerous for the animal') : c === 2 ? L('Un ingrédient à surveiller','An ingredient to watch') : L('Rien de dangereux repéré','Nothing dangerous spotted');
+  let h = `<h2>${L('Sa gamelle','Their bowl')}${pet ? ' · ' + esc(pet.nom) : ''}</h2>` + window.verdictHTML(c, sentence, [sentence]);
+  if (pet) h += petChecks(t, [], '');
+  h += tox.map(x => `<div class="${x.c === 3 ? 'algbox' : 'algcross'}"><b>${L('Attention','Warning')}</b>${esc(x.n)} : ${x.c === 3 ? L('toxique pour les chiens et les chats, parfois même en petite quantité.','toxic to dogs and cats, sometimes even in small amounts.') : L('toxique à certaines doses.','toxic at some doses.')}</div>`).join('');
+  if (osCuits) h += `<div class="algbox"><b>${L('Attention','Warning')}</b>${L('Os cuits : en cuisant, l’os devient cassant et peut se briser en éclats. En BARF, les os se donnent toujours crus.','Cooked bones: cooking makes bone brittle and it can splinter. In BARF, bones are always fed raw.')}</div>`;
+  h += `<h3>${L('L’équilibre par familles','Balance by food group')}</h3><ul class="xlist">` + fam.map(f => `<li><span>${f.ok ? '✓' : '–'} ${esc(f.n)}</span></li>`).join('') + `</ul>`;
+  const PAS = {os: L('d’os charnus','raw meaty bones'), abats: L('d’abats','offal')};
+  const manque = fam.filter(f => !f.ok && PAS[f.id]).map(f => PAS[f.id]);
+  if (viande && manque.length) h += `<p class="muted">${L('Pas ','No ')}${esc(manque.join(L(' ni ',' or ')))} ${L('dans ce repas. Sur plusieurs jours, ces familles comptent dans l’équilibre d’une ration BARF.','in this meal. Over several days, these groups matter in a balanced BARF ration.')}</p>`;
+  if (cru && viande) h += `<div class="soft"><b>${L('Hygiène de la viande crue','Raw meat hygiene')}</b><br>${L('La viande crue peut porter des bactéries (salmonelle…), pour l’animal comme pour la maison : lavez-vous les mains, nettoyez la gamelle et le plan de travail, gardez la viande au froid, et redoublez de précautions avec les enfants, les personnes âgées, enceintes ou fragiles.','Raw meat can carry bacteria (salmonella…), for the animal and the household: wash your hands, clean the bowl and worktop, keep meat cold, and take extra care around children, elderly, pregnant or vulnerable people.')}</div>`;
+  h += `<p class="source">${L('L’appli repère les dangers et l’équilibre par grandes familles. Elle ne peut pas dire si une ration est complète en vitamines et minéraux : pour cela, un vétérinaire nutritionniste reste la référence.','The app spots dangers and the balance by food group. It cannot tell whether a ration is complete in vitamins and minerals: for that, a veterinary nutritionist remains the reference.')}</p>`;
+  lastPetProduct = {t: L('Gamelle du ','Bowl of ') + new Date().toLocaleDateString(lg() === 'en' ? 'en-GB' : 'fr-FR'), txt: String(text), code: ''};
+  if (pet) h += `<button class="btn alt" data-gam="note" data-pid="${pet.id}">${L('Noter ce repas dans le carnet de ','Log this meal for ')}${esc(pet.nom)}</button>`;
+  h += petReactButtons() + `<button class="btn alt" data-gam="open">${L('Analyser une autre gamelle','Analyse another bowl')}</button>`;
+  sheet(h); track('animaux-gamelle');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-gam]'); if (!b) return;
+  if (b.dataset.gam === 'open') return gamelleForm();
+  if (b.dataset.gam === 'go'){
+    const txt = ($('#gam-text') || {}).value || ''; if (!txt.trim()) return $('#gam-text').focus();
+    const r = document.querySelector('[name=gam-pet]:checked');
+    return gamelleResult(txt, r ? r.value : '');
+  }
+  if (b.dataset.gam === 'note' && lastPetProduct){
+    const a = pets(), p = a.find(x => x.id === b.dataset.pid); if (!p) return;
+    (p.repas = p.repas || []).push({d: new Date().toISOString(), txt: lastPetProduct.txt.slice(0, 1500)}); p.repas = p.repas.slice(-120);
+    savePets(a); b.disabled = true; b.textContent = L('Repas noté pour ','Meal logged for ') + p.nom;
+  }
+});
+
+window.MODE = {gamelleBtn, petTools, petList, modeTools, lookup, analyseText, renderLexique: renderModeLexique, fibreOfDay, parseLabel, shares};
 }

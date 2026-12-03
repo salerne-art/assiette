@@ -886,7 +886,7 @@ function renderProfileBar(){
     if (navLab) navLab.textContent = PL('Mes animaux','My pets');
     el.innerHTML = an.length
       ? `<span>✓ ${esc(UNOM('n'))} · ${PL('pour : ','for: ')}<b>${esc(an.map(p => p.nom).join(', '))}</b></span><button id="edit-profile" data-pets="list" aria-label="${PL('Mes animaux','My pets')}"><span>${PL('Changer','Change')}</span><span class="pen"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></button>`
-      : `<span>${PL('Ajoutez votre animal : les alertes s’afficheront à son nom.','Add your pet: alerts will show its name.')}</span><button id="edit-profile" data-pets="edit" data-pid="" aria-label="${PL('Ajouter mon animal','Add my pet')}"><span>${PL('Ajouter','Add')}</span><span class="pen"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>`;
+      : `<button class="btn alt" data-pets="edit" data-pid="" style="margin:0;width:100%">${PL('+ Ajouter mon animal de compagnie','+ Add my pet')}</button>`;
     return;
   }
   if (navLab) navLab.textContent = PL('Mon profil','My profile');
