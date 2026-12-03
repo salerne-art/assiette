@@ -914,6 +914,8 @@ function gauge(label, c, word, hint){
     ${hint ? `<p class="ghint">${esc(hint)}</p>` : ''}</div>`;
 }
 
+window.gaugeHTML = gauge;
+
 /* Petites jauges d'une personne de la tablée : histamine (si un profil histamine), puis chaque profil nutritionnel. */
 function miniGauges(ev, p){
   if (ev.empty) return '';

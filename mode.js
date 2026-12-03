@@ -230,17 +230,34 @@ function petResult({title, subtitle = '', text, code = '', cats = []}){
   const meatFirst = MEAT.some(k => first.includes(k)), cerealFirst = !meatFirst && CEREAL.some(k => first.includes(k));
   const pm = String(text).match(/(poulet|volaille|dinde|canard|b(?:oe|œ)uf|agneau|porc|lapin|saumon|thon|poisson|viandes?|chicken|beef|lamb|salmon|fish|meat)[^,;%]{0,25}?\(?\s*(\d{1,2}(?:[.,]\d)?)\s*%/i);
   if (cerealFirst) flags.unshift({n: L('Céréales en premier','Cereals first'), why: L('Le premier ingrédient est le plus abondant : ici, une céréale plutôt qu’une viande ou un poisson.','The first ingredient is the most abundant: here a cereal rather than meat or fish.')});
-  const c = tox.some(x => x.c === 3) ? 3 : tox.length ? 2 : flags.length >= 3 ? 2 : flags.length ? 1 : 0;
-  const sentence = tox.length ? L('Contient un ingrédient toxique pour les animaux','Contains an ingredient toxic to pets') : c === 0 ? L('Composition plutôt de qualité','Fairly good composition') : c === 1 ? L('Composition correcte, avec des points d’attention','Decent composition, with points to watch') : L('Composition de qualité moyenne','Average-quality composition');
+  let c = tox.some(x => x.c === 3) ? 3 : tox.length ? 2 : flags.length >= 3 ? 2 : flags.length ? 1 : 0;
+  let sentence = tox.length ? L('Contient un ingrédient toxique pour les animaux','Contains an ingredient toxic to pets') : c === 0 ? L('Composition plutôt de qualité','Fairly good composition') : c === 1 ? L('Composition correcte, avec des points d’attention','Decent composition, with points to watch') : L('Composition de qualité moyenne','Average-quality composition');
+  /* Une allergie ou un aliment à éviter noté pour l'un de vos animaux passe avant tout : alerte rouge */
+  const touches = pets().filter(p => mots(p.allerg).concat(mots(p.evite)).some(w => t.includes(norm(w)))).map(p => p.nom);
+  if (touches.length){ c = 3; sentence = L('À éviter pour ','To avoid for ') + touches.join(', '); }
   const animal = cats.some(x => /cat-food|chat/.test(x)) ? L('chat','cat') : cats.some(x => /dog-food|chien/.test(x)) ? L('chien','dog') : '';
   const say = [title, sentence].concat(tox.map(x => x.n));
   let h = `<h2>${esc(title)}</h2>${subtitle || animal ? `<p class="muted">${esc([subtitle, animal && L('Pour ','For ') + animal].filter(Boolean).join(' · '))}</p>` : ''}` + window.verdictHTML(c, sentence, say);
+  /* Deux jauges, comme pour l'Assiette : la sécurité pour l'animal d'un côté, la qualité de la composition de l'autre */
+  if (window.gaugeHTML){
+    const s = tox.some(x => x.c === 3) ? 3 : tox.length ? 2 : 0;
+    const pct = pm ? parseFloat(String(pm[2]).replace(',', '.')) : null;
+    let q = Math.min(3, flags.length);
+    if (meatFirst && pct != null && pct >= 30 && q > 0) q -= 1;
+    const qWord = [L('Composition de qualité','Good composition'), L('Correcte','Decent'), L('Moyenne','Average'), L('Médiocre','Poor')][q];
+    const qHint = meatFirst ? L('Viande ou poisson en premier','Meat or fish first') + (pct != null ? ` (${pct} %)` : '') : cerealFirst ? L('Une céréale en premier ingrédient','A cereal as first ingredient') : '';
+    h += window.gaugeHTML(L('Sécurité pour l’animal','Safety for the animal'), s, s === 0 ? L('Rien de toxique repéré','Nothing toxic spotted') : s === 3 ? L('Ingrédient toxique','Toxic ingredient') : L('À surveiller','To watch'), '');
+    h += window.gaugeHTML(L('Qualité de la composition','Composition quality'), q, qWord, qHint);
+  }
+  h += petChecks(t, cats, animal);
   h += tox.map(x => `<div class="${x.c === 3 ? 'algbox' : 'algcross'}"><b>${L('Attention','Warning')}</b>${esc(x.n)} : ${x.c === 3 ? L('toxique pour les chiens et les chats, parfois même en petite quantité.','toxic to dogs and cats, sometimes even in small amounts.') : L('toxique à certaines doses ; présent en petite quantité dans certaines recettes : demandez l’avis de votre vétérinaire.','toxic at some doses; present in small amounts in some recipes: ask your vet.')}</div>`).join('');
   h += `<h3>${L('Ce que dit la composition','What the composition says')}</h3><ul class="xlist">`;
   if (meatFirst) h += `<li><span>✓ ${L('Premier ingrédient : une viande ou un poisson nommé','First ingredient: a named meat or fish')}${pm ? ` (${esc(pm[2])} %)` : ''}</span></li>`;
   h += flags.map(x => `<li><span><b>${esc(x.n)}</b> · ${esc(x.why)}</span></li>`).join('');
   if (!meatFirst && !flags.length) h += `<li><span>${L('Rien de particulier repéré.','Nothing in particular spotted.')}</span></li>`;
   h += `</ul><p class="source">${L('Repères généraux de lecture d’étiquette. Pour un animal malade, âgé, ou un régime prescrit, votre vétérinaire reste la référence.','General label-reading guidance. For a sick or elderly animal, or a prescribed diet, your vet remains the reference.')}</p>`;
+  h += petReactButtons();
+  lastPetProduct = {t: title, txt: String(text), code};
   sheet(h); track('animaux-analyse');
   remember('n', title, code);
 }
@@ -300,5 +317,125 @@ document.addEventListener('click', e => {
   }
 });
 
-window.MODE = {modeTools, lookup, analyseText, renderLexique: renderModeLexique, fibreOfDay, parseLabel, shares};
+
+/* ---------- Animaux : la fiche de chaque animal ----------
+   Nom, espèce, âge, stérilisation, allergies connues, aliments à éviter avec un traitement (notés par le propriétaire,
+   d'après son vétérinaire), réactions, et note d'état corporel (repère WSAVA, sans seuil de poids). */
+const ESP = [['chien', L('Chien','Dog')], ['chat', L('Chat','Cat')], ['lapin', L('Lapin','Rabbit')], ['rongeur', L('Rongeur','Rodent')], ['oiseau', L('Oiseau','Bird')], ['autre', L('Autre','Other')]];
+const AGES = [['jeune', L('Jeune','Young')], ['adulte', L('Adulte','Adult')], ['senior', L('Senior','Senior')]];
+const NEC = [
+  [1, 3, L('Trop maigre','Too thin'), L('Côtes, colonne et os du bassin bien visibles ; aucune graisse sous les doigts.','Ribs, spine and hip bones clearly visible; no fat under the fingers.')],
+  [4, 5, L('Idéal','Ideal'), L('Côtes faciles à sentir sous une fine couche de graisse ; taille visible vue d’en haut ; ventre remonté vu de côté.','Ribs easy to feel under a thin layer of fat; waist visible from above; tummy tucked up from the side.')],
+  [6, 7, L('Un peu enrobé','Overweight'), L('Côtes difficiles à sentir ; taille peu marquée.','Ribs hard to feel; waist barely visible.')],
+  [8, 9, L('Bien enrobé','Obese'), L('Côtes impossibles à sentir ; pas de taille ; ventre tombant.','Ribs impossible to feel; no waist; sagging tummy.')]
+];
+const necGroup = n => NEC.find(g => n >= g[0] && n <= g[1]);
+let lastPetProduct = null;
+const pets = () => store.get('animaux', []);
+const savePets = a => store.set('animaux', a);
+const espName = p => p.esp === 'autre' ? (p.espA || L('Autre','Other')) : (ESP.find(x => x[0] === p.esp) || ['', ''])[1];
+const mots = s => String(s || '').split(/[,;\n]+/).map(x => x.trim()).filter(x => x.length > 1);
+
+function petTools(){
+  const a = pets();
+  return `<span style="display:block;margin-top:8px"><button class="link" data-pets="list">${L('Mes animaux','My pets')}${a.length ? ' (' + a.map(p => esc(p.nom)).join(', ') + ')' : ' : ' + L('ajouter le vôtre','add yours')}</button></span>`;
+}
+function petList(){
+  const a = pets();
+  sheet(`<h2>${L('Mes animaux','My pets')}</h2><p class="lead">${L('Une fiche par animal : le scan tient compte de son espèce, de son âge, de ses allergies et de ce qu’il doit éviter.','One card per pet: scans take its species, age, allergies and foods to avoid into account.')}</p>` +
+    (a.length ? a.map(p => `<div class="soft" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span><b>${esc(p.nom)}</b> · ${esc(espName(p))}${p.age ? ' · ' + esc((AGES.find(x => x[0] === p.age) || ['', ''])[1]) : ''}</span><span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="link" data-pets="edit" data-pid="${p.id}">${L('Modifier','Edit')}</button><button class="link" data-pets="suivi" data-pid="${p.id}">${L('Silhouette','Body shape')}</button><button class="link" data-pets="reag" data-pid="${p.id}">${L('Réactions','Reactions')}</button></span></div>`).join('') : `<div class="soft">${L('Aucun animal pour l’instant.','No pet yet.')}</div>`) +
+    `<button class="btn" data-pets="edit" data-pid="">${L('+ Ajouter un animal','+ Add a pet')}</button>`);
+}
+function petForm(id){
+  const p = pets().find(x => x.id === id) || {id: '', nom: '', esp: 'chien', age: 'adulte', steril: false, allerg: '', evite: ''};
+  sheet(`<h2>${p.id ? esc(p.nom) : L('Nouvel animal','New pet')}</h2>
+  <form id="pet-form" data-pid="${p.id}">
+    <label class="fl">${L('Son nom','Its name')}<input name="nom" required value="${esc(p.nom)}"></label>
+    <h3>${L('Espèce','Species')}</h3><div class="algchips">${ESP.map(([k, n]) => `<label class="chip"><input type="radio" name="esp" value="${k}" ${p.esp === k ? 'checked' : ''}> ${n}</label>`).join('')}</div>
+    <label class="fl">${L('Si « Autre », laquelle ?','If “Other”, which one?')}<input name="espA" value="${esc(p.espA || '')}"></label>
+    <h3>${L('Âge','Age')}</h3><div class="algchips">${AGES.map(([k, n]) => `<label class="chip"><input type="radio" name="age" value="${k}" ${p.age === k ? 'checked' : ''}> ${n}</label>`).join('')}</div>
+    <label class="chip" style="margin-top:10px"><input type="checkbox" name="steril" ${p.steril ? 'checked' : ''}> ${L('Stérilisé','Neutered')}</label>
+    <label class="fl">${L('Ses allergies connues (séparées par des virgules)','Known allergies (separated by commas)')}<input name="allerg" value="${esc(p.allerg)}" placeholder="${L('Ex. : poulet, bœuf, blé','E.g. chicken, beef, wheat')}"></label>
+    <label class="fl">${L('À éviter avec son traitement, d’après votre vétérinaire','To avoid with its treatment, as advised by your vet')}<input name="evite" value="${esc(p.evite)}" placeholder="${L('Ex. : sel, phosphore','E.g. salt, phosphorus')}"></label>
+    <p class="source">${L('L’appli repère seulement ce que vous notez ici. Elle ne fait aucun lien entre un traitement et un aliment.','The app only spots what you note here. It makes no link between a treatment and a food.')}</p>
+    <button class="btn">${L('Enregistrer','Save')}</button>
+    ${p.id ? `<button class="btn alt" type="button" data-pets="del" data-pid="${p.id}">${L('Supprimer cette fiche','Delete this card')}</button>` : ''}
+  </form>`);
+}
+function petSuivi(id){
+  const p = pets().find(x => x.id === id); if (!p) return petList();
+  const h = (p.suivi || []).slice(-6).reverse();
+  const derniers = (p.suivi || []).slice(-2);
+  const alerte = derniers.length === 2 && derniers.every(x => x.n < 4 || x.n > 5) && (new Date(derniers[1].d) - new Date(derniers[0].d)) > 55 * 864e5;
+  sheet(`<h2>${L('Silhouette de ','Body shape of ')}${esc(p.nom)}</h2>
+    <p class="lead">${L('Regardez-le d’en haut et de côté, puis passez les doigts sur ses côtes. Choisissez la note qui lui ressemble le plus.','Look from above and from the side, then run your fingers over the ribs. Pick the score that fits best.')}</p>
+    ${NEC.map(g => `<div class="soft"><b>${g[0]}–${g[1]} · ${g[2]}</b><br>${g[3]}<div class="algchips" style="margin-top:6px">${Array.from({length: g[1] - g[0] + 1}, (_, i) => g[0] + i).map(n => `<button class="chip" data-pets="nec" data-pid="${p.id}" data-n="${n}">${n}</button>`).join('')}</div></div>`).join('')}
+    <label class="fl">${L('Son poids (facultatif, en kg)','Its weight (optional, kg)')}<input id="pet-kg" inputmode="decimal"></label>
+    <p class="source">${L('Note d’état corporel sur 9, d’après le repère de l’association mondiale des vétérinaires des petits animaux (WSAVA), pensé pour les chiens et les chats. Le poids sert seulement à suivre son évolution.','Body condition score out of 9, after the World Small Animal Veterinary Association (WSAVA) guide, designed for dogs and cats. Weight is only for tracking changes.')}</p>
+    ${alerte ? `<div class="algcross">${L('Ses deux dernières notes, à plus de deux mois d’écart, sont en dehors de l’idéal. Ce serait l’occasion d’en parler à votre vétérinaire, à la prochaine visite.','Its last two scores, more than two months apart, are outside the ideal. It may be worth mentioning to your vet at the next visit.')}</div>` : ''}
+    ${h.length ? `<h3>${L('Ses dernières notes','Recent scores')}</h3><ul class="xlist">${h.map(x => `<li><span>${new Date(x.d).toLocaleDateString(lg() === 'en' ? 'en-GB' : 'fr-FR')} · <b>${x.n}/9</b> ${esc(necGroup(x.n)[2])}${x.kg ? ' · ' + esc(x.kg) + ' kg' : ''}</span></li>`).join('')}</ul>` : ''}
+    <button class="btn alt" data-pets="list">${L('Retour à mes animaux','Back to my pets')}</button>`);
+}
+function petReag(id){
+  const p = pets().find(x => x.id === id); if (!p) return petList();
+  const r = p.reag || [];
+  const compte = {};
+  r.forEach(x => new Set(String(x.txt || '').replace(/^\s*(composition|ingr[ée]dients?)\s*:?/i, '').split(/[,;()]+/).map(w => norm(w).trim().replace(/\s*\d+([.,]\d+)?\s*%?\s*$/, '')).filter(w => w.length > 2)).forEach(w => { compte[w] = (compte[w] || 0) + 1; }));
+  const communs = Object.entries(compte).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  sheet(`<h2>${esc(p.nom)} ${L('a réagi à…','reacted to…')}</h2>
+    ${r.length ? `<ul class="xlist">${r.slice().reverse().map(x => `<li><span>${new Date(x.d).toLocaleDateString(lg() === 'en' ? 'en-GB' : 'fr-FR')} · <b>${esc(x.t)}</b></span></li>`).join('')}</ul>` : `<div class="soft">${L('Aucune réaction notée. Après un scan, touchez « A réagi à ce produit ».','No reaction noted. After a scan, tap “Reacted to this product”.')}</div>`}
+    ${communs.length ? `<h3>${L('Ingrédients communs à plusieurs réactions','Ingredients shared by several reactions')}</h3><ul class="xlist">${communs.map(([w, n]) => `<li><span><b>${esc(w)}</b> · ${n} ${L('produits','products')}</span></li>`).join('')}</ul><p class="source">${L('Une piste à montrer à votre vétérinaire, pas une conclusion.','A lead to show your vet, not a conclusion.')}</p>` : ''}
+    <button class="btn alt" data-pets="list">${L('Retour à mes animaux','Back to my pets')}</button>`);
+}
+function petChecks(t, cats, animal){
+  const a = pets(); if (!a.length) return '';
+  const c = cats.join(' ');
+  const pourChat = /cat-food|chat/.test(c), pourChien = /dog-food|chien/.test(c);
+  const jeune = /kitten|chaton|puppy|chiot|junior/.test(c + t), senior = /senior/.test(c + t);
+  return a.map(p => {
+    let out = '';
+    const al = mots(p.allerg).filter(w => t.includes(norm(w))), ev = mots(p.evite).filter(w => t.includes(norm(w)));
+    if (al.length) out += `<div class="algbox"><b>${esc(p.nom)}</b> · ${L('Allergie : ','Allergy: ')}${esc(al.join(', '))}</div>`;
+    if (ev.length) out += `<div class="algbox"><b>${esc(p.nom)}</b> · ${L('À éviter avec son traitement : ','To avoid with its treatment: ')}${esc(ev.join(', '))}</div>`;
+    if ((p.esp === 'chien' && pourChat && !pourChien) || (p.esp === 'chat' && pourChien && !pourChat)) out += `<div class="algcross"><b>${esc(p.nom)}</b> · ${p.esp === 'chien' ? L('Cette nourriture est prévue pour les chats.','This food is made for cats.') : L('Cette nourriture est prévue pour les chiens.','This food is made for dogs.')}</div>`;
+    if ((p.age === 'senior' && jeune) || (p.age !== 'jeune' && jeune && !senior)) out += `<div class="soft"><b>${esc(p.nom)}</b> · ${L('Cette nourriture est pensée pour les jeunes animaux.','This food is designed for young animals.')}</div>`;
+    else if (p.age === 'jeune' && senior) out += `<div class="soft"><b>${esc(p.nom)}</b> · ${L('Cette nourriture est pensée pour les animaux âgés.','This food is designed for older animals.')}</div>`;
+    return out;
+  }).join('');
+}
+function petReactButtons(){
+  const a = pets(); if (!a.length) return '';
+  return `<div class="algchips" style="margin-top:12px">${a.map(p => `<button class="chip" data-pets="react" data-pid="${p.id}">${esc(p.nom)} ${L('a réagi à ce produit','reacted to this product')}</button>`).join('')}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-pets]'); if (!b) return;
+  const k = b.dataset.pets, id = b.dataset.pid, a = pets();
+  if (k === 'list') return petList();
+  if (k === 'edit') return petForm(id);
+  if (k === 'suivi') return petSuivi(id);
+  if (k === 'reag') return petReag(id);
+  if (k === 'del'){ savePets(a.filter(x => x.id !== id)); refreshPetTools(); return petList(); }
+  if (k === 'nec'){
+    const p = a.find(x => x.id === id); if (!p) return;
+    const kg = parseFloat(String(($('#pet-kg') || {}).value || '').replace(',', '.'));
+    (p.suivi = p.suivi || []).push({d: new Date().toISOString(), n: +b.dataset.n, kg: isNaN(kg) ? null : kg});
+    savePets(a); return petSuivi(id);
+  }
+  if (k === 'react' && lastPetProduct){
+    const p = a.find(x => x.id === id); if (!p) return;
+    (p.reag = p.reag || []).push({d: new Date().toISOString(), t: lastPetProduct.t, txt: lastPetProduct.txt.slice(0, 1500), code: lastPetProduct.code});
+    savePets(a); b.disabled = true; b.textContent = L('Noté pour ','Noted for ') + p.nom; track('animaux-reaction');
+  }
+});
+document.addEventListener('submit', e => {
+  const f = e.target.closest('#pet-form'); if (!f) return;
+  e.preventDefault();
+  const fd = new FormData(f), a = pets(), id = f.dataset.pid || ('a' + Date.now().toString(36));
+  const old = a.find(x => x.id === id) || {};
+  const p = {...old, id, nom: String(fd.get('nom') || '').trim() || L('Mon animal','My pet'), esp: fd.get('esp') || 'autre', espA: String(fd.get('espA') || '').trim(), age: fd.get('age') || 'adulte', steril: !!fd.get('steril'), allerg: String(fd.get('allerg') || '').trim(), evite: String(fd.get('evite') || '').trim()};
+  savePets(old.id ? a.map(x => x.id === id ? p : x) : a.concat(p)); refreshPetTools(); track('animaux-fiche'); petList();
+});
+function refreshPetTools(){ const sub = $('#univers-sub'); const old = sub && sub.querySelector('[data-pets="list"]'); if (old) old.parentElement.outerHTML = petTools(); }
+
+window.MODE = {petTools, modeTools, lookup, analyseText, renderLexique: renderModeLexique, fibreOfDay, parseLabel, shares};
 }
