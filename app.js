@@ -932,17 +932,21 @@ const fmt = v => v == null || isNaN(v) ? null : (Math.round(v * 10) / 10).toLoca
 function nutritionBlock(ev, m){
   const n = ev.nutr; if (!n) return '';
   const has = k => m.profiles.includes(k);
-  if (!has('healthy') && !has('diabete') && !has('ceto')) return '';
+  if (!has('healthy') && !has('diabete') && !has('diabete2') && !has('ceto')) return '';
   const g = ev.portion || 100, per = (v100, vs) => vs != null ? vs : v100 != null ? v100 * g / 100 : null;
   const carbsP = per(n.carbs, n.carbsServing), kcalP = per(n.kcal, n.kcalServing);
   if (n.carbs == null && n.kcal == null) return `<div class="soft">${T('Pas de repères nutritionnels pour ce produit.')}</div>`;
   let h = `<div class="nutri"><h3>${T('Repères nutritionnels')}</h3>`;
   if (has('diabete') && carbsP != null) h += `<p class="big">${T('DIABETE_BIG', {c: esc(fmt(carbsP)), g: esc(fmt(g))})}</p><p class="muted">${T('DIABETE_SMALL', {s: esc(fmt(per(n.sugars, null)) ?? '?'), f: esc(fmt(per(n.fiber, null)) ?? '?')})}</p>`;
+  if (has('diabete2') && !has('diabete')){
+    const sucP = per(n.sugars, null), fibP = per(n.fiber, null);
+    h += `<p class="big">${LANG === 'en' ? `<b>${esc(fmt(sucP) ?? '?')} g</b> of sugars <span>for a ${esc(fmt(g))} g portion</span>` : `<b>${esc(fmt(sucP) ?? '?')} g</b> de sucres <span>pour une portion de ${esc(fmt(g))} g</span>`}</p><p class="muted">${LANG === 'en' ? `Carbohydrates: ${esc(fmt(carbsP) ?? '?')} g · fibre: ${esc(fmt(fibP) ?? '?')} g. General guidance: fewer added sugars, more fibre, less processed foods. Your goals are set with your doctor.` : `Glucides : ${esc(fmt(carbsP) ?? '?')} g · fibres : ${esc(fmt(fibP) ?? '?')} g. Repères généraux : moins de sucres ajoutés, plus de fibres, des produits peu transformés. Vos objectifs se fixent avec votre médecin.`}</p>`;
+  }
   h += `<table class="nt"><tr><th></th><th>100 g</th><th>${T('Portion')} ${esc(fmt(g))} g</th></tr>` +
     [[T('Calories'), n.kcal, kcalP, ' kcal'], [T('Glucides'), n.carbs, carbsP, ' g'], [T('dont sucres'), n.sugars, per(n.sugars, null), ' g'], [T('Matières grasses'), n.fat, per(n.fat, null), ' g'], [T('Fibres'), n.fiber, per(n.fiber, null), ' g']]
     .filter(r => r[1] != null).map(r => `<tr><td>${r[0]}</td><td>${esc(fmt(r[1]))}${r[3]}</td><td>${esc(fmt(r[2]))}${r[3]}</td></tr>`).join('') + `</table>`;
   h += `<details><summary>${T('Sans balance : repères avec un verre')}</summary>${mesuresHTML()}</details>`;
-  if (has('healthy') || has('diabete')) h += `<div class="row add"><input id="portion" inputmode="decimal" value="${esc(g)}" aria-label="${T('Portion en grammes')}"><span>g</span><button class="btn alt" id="add-day">${T('Ajouter à ma journée')}</button></div>`;
+  if (has('healthy') || has('diabete') || has('diabete2')) h += `<div class="row add"><input id="portion" inputmode="decimal" value="${esc(g)}" aria-label="${T('Portion en grammes')}"><span>g</span><button class="btn alt" id="add-day">${T('Ajouter à ma journée')}</button></div>`;
   return h + `</div>`;
 }
 
@@ -1146,7 +1150,7 @@ function renderDay(){
     h += gauge(LL('Glucides du jour (cétogène)','Today’s carbs (keto)'), c, rich === 0 ? LL('Dans vos repères','Within your range') : LL('{n} repas riche(s) en glucides','{n} carb-rich meal(s)').replace('{n}', rich), LL("Estimation par familles d'aliments, ou d'après l'étiquette quand elle est connue.","Estimated from food families, or from the label when known."));
     needCarb = last.cc === 2;
   }
-  if (has('diabete')){
+  if (has('diabete') || has('diabete2')){
     const sumC = items.reduce((s, x) => s + (x.carbs || 0), 0);
     h += `<div class="soft">${rich ? LL('{n} repas riche(s) en glucides aujourd’hui.','{n} carb-rich meal(s) today.').replace('{n}', rich) : LL('Pas de repas riche en glucides repéré aujourd’hui.','No carb-rich meal spotted today.')}${sumC ? ' ' + LL('Glucides notés : ','Carbs logged: ') + esc(fmt(sumC)) + ' g.' : ''} ${LL('Simple repère : suivez les conseils de votre équipe soignante.','Just a guide: follow your care team’s advice.')}</div>`;
     needCarb = needCarb || last.cc === 2;
@@ -1182,7 +1186,7 @@ function renderDay(){
       ${starch.length ? `<p><b>${LL('Accompagnement','Side')} :</b> ${esc(starch.join(', '))}</p>` : ''}
       ${ceto && needCarb ? `<p>${LL('Avec une bonne matière grasse : huile d’olive, beurre.','With a good fat: olive oil, butter.')}</p>` : ''}
       <p class="muted" style="font-size:13px">${LL('Des idées, pas des règles : chaque personne réagit différemment.','Ideas, not rules: everyone reacts differently.')}</p></div>`;
-  } else if (hist || has('ceto') || has('diabete') || has('healthy')){
+  } else if (hist || has('ceto') || has('diabete') || has('diabete2') || has('healthy')){
     h += `<p class="muted">${LL('Rien de particulier à rééquilibrer pour le moment.','Nothing in particular to rebalance for now.')}</p>`;
   }
   h += `<button class="link" id="day-reset">${T('Remettre à zéro')}</button>`;
@@ -2288,7 +2292,8 @@ const ABONNEMENT = {
   montrerTotal: false,     // la case « Accès total » (scanner l'assiette) reste cachée tant que false
   montrerMembre: false,    // fonctions Membre cachées au public jusqu'au lancement ; aperçu privé : ouvrir l'appli avec #apercu
   essai: {c: 2, m: 2, v: 2, n: 0},   // analyses détaillées offertes par univers (Corps, Maison, Mode, Animaux)
-  prixMembre: '12 € par an',
+  /* Prix fondateur : 12 € par an pour les Membres de la première année de lancement, gardé tant qu'ils restent Membres ; ensuite 15 € par an pour les nouveaux Membres */
+  get prixMembre(){ return LANG === 'en' ? '€12 a year instead of €15: founder price, kept for as long as you stay a Member' : '12 € par an au lieu de 15 € : prix fondateur, gardé tant que vous restez Membre'; },
   lienOffres: 'https://recettesanshistamine.fr/recettes.html#offres',
   cle: {kty: 'EC', crv: 'P-256', x: 'cRwKFo9-16LAGyRM-XmyGmkviLxZ0a2ez5ZK7bj0wB4', y: '8IPPaIczdM3YXwekfxn073erlCzGmXeOaLu4StRatZI'}
 };
