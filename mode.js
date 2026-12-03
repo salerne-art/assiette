@@ -344,7 +344,7 @@ function petList(){
   const a = pets();
   sheet(`<h2>${L('Mes animaux','My pets')}</h2><p class="lead">${L('Une fiche par animal : le scan tient compte de son espèce, de son âge, de ses allergies et de ce qu’il doit éviter.','One card per pet: scans take its species, age, allergies and foods to avoid into account.')}</p>` +
     (a.length ? a.map(p => `<div class="soft" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span><b>${esc(p.nom)}</b> · ${esc(espName(p))}${p.age ? ' · ' + esc((AGES.find(x => x[0] === p.age) || ['', ''])[1]) : ''}</span><span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="link" data-pets="edit" data-pid="${p.id}">${L('Modifier','Edit')}</button><button class="link" data-pets="suivi" data-pid="${p.id}">${L('Silhouette','Body shape')}</button><button class="link" data-pets="reag" data-pid="${p.id}">${L('Réactions','Reactions')}</button></span></div>`).join('') : `<div class="soft">${L('Aucun animal pour l’instant.','No pet yet.')}</div>`) +
-    `<button class="btn" data-pets="edit" data-pid="">${L('+ Ajouter un animal','+ Add a pet')}</button>`);
+    `<button class="btn" data-pets="edit" data-pid="">${a.length ? L('+ Animal supplémentaire','+ Another pet') : L('+ Ajouter mon animal','+ Add my pet')}</button>`);
 }
 function petForm(id){
   const p = pets().find(x => x.id === id) || {id: '', nom: '', esp: 'chien', age: 'adulte', steril: false, allerg: '', evite: ''};
@@ -435,7 +435,7 @@ document.addEventListener('submit', e => {
   const p = {...old, id, nom: String(fd.get('nom') || '').trim() || L('Mon animal','My pet'), esp: fd.get('esp') || 'autre', espA: String(fd.get('espA') || '').trim(), age: fd.get('age') || 'adulte', steril: !!fd.get('steril'), allerg: String(fd.get('allerg') || '').trim(), evite: String(fd.get('evite') || '').trim()};
   savePets(old.id ? a.map(x => x.id === id ? p : x) : a.concat(p)); refreshPetTools(); track('animaux-fiche'); petList();
 });
-function refreshPetTools(){ const sub = $('#univers-sub'); const old = sub && sub.querySelector('[data-pets="list"]'); if (old) old.parentElement.outerHTML = petTools(); }
+function refreshPetTools(){ try { document.dispatchEvent(new Event('univers')); } catch(e){} const sub = $('#univers-sub'); const old = sub && sub.querySelector('[data-pets="list"]'); if (old) old.parentElement.outerHTML = petTools(); }
 
-window.MODE = {petTools, modeTools, lookup, analyseText, renderLexique: renderModeLexique, fibreOfDay, parseLabel, shares};
+window.MODE = {petTools, petList, modeTools, lookup, analyseText, renderLexique: renderModeLexique, fibreOfDay, parseLabel, shares};
 }

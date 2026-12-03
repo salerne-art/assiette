@@ -342,7 +342,7 @@ const PAGE_EN = [
   ['title', 'Juste une Assiette'],
   ['header p', 'Scan, understand, choose gently.'],
   ['#viewfinder .hint', 'Place the barcode inside the plate'],
-  ['#viewfinder .tap', 'Tap the plate'],
+  ['#viewfinder .taplab', 'Scan'],
   ['#scan-btn', 'Scan a barcode'],
   ['#code', 'Or type the barcode number', 'placeholder'],
   ['#t-ingphoto', 'Photograph the ingredients list'],

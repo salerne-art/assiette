@@ -879,6 +879,17 @@ document.addEventListener('change', e => {
 });
 function renderProfileBar(){
   const el = $('#profilebar'); if (!el) return;
+  /* Univers Animaux : on montre les animaux, jamais les profils des humains */
+  const navLab = document.querySelector('nav button[data-tab="table"] span');
+  if (uCour() === 'n'){
+    let an = []; try { an = JSON.parse(localStorage.getItem('animaux') || '[]'); } catch(e){}
+    if (navLab) navLab.textContent = PL('Mes animaux','My pets');
+    el.innerHTML = an.length
+      ? `<span>✓ ${esc(UNOM('n'))} · ${PL('pour : ','for: ')}<b>${esc(an.map(p => p.nom).join(', '))}</b></span><button id="edit-profile" data-pets="list" aria-label="${PL('Mes animaux','My pets')}"><span>${PL('Changer','Change')}</span><span class="pen"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></button>`
+      : `<span>${PL('Ajoutez votre animal : les alertes s’afficheront à son nom.','Add your pet: alerts will show its name.')}</span><button id="edit-profile" data-pets="edit" data-pid="" aria-label="${PL('Ajouter mon animal','Add my pet')}"><span>${PL('Ajouter','Add')}</span><span class="pen"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>`;
+    return;
+  }
+  if (navLab) navLab.textContent = PL('Mon profil','My profile');
   const m = me(), names = m.profiles.map(p => PROFILES[p].n);
   if (people.length > 1){
     const a = actifs(), pause = people.length - a.length;
@@ -893,7 +904,7 @@ function openProfile(){
   show('table'); const d = $('#me-panel'); d.open = true;
   setTimeout(() => d.scrollIntoView({behavior: 'smooth', block: 'start'}), 50);
 }
-document.addEventListener('click', e => { if (e.target.closest('#edit-profile')) openProfile(); if (e.target.closest('#edit-invites')) goTo('table', '#invites'); });
+document.addEventListener('click', e => { if (e.target.closest('#edit-profile') && !e.target.closest('[data-pets]')) openProfile(); if (e.target.closest('#edit-invites')) goTo('table', '#invites'); });
 function compareBlock(ev){
   if (ev.empty) return '';
   const rows = Object.keys(PROFILES).filter(p => !['info','none','sens','cycle','fer','allergie','restr','enfant','diet','additif'].includes(PROFILES[p].kind)).map(p => {
@@ -2220,6 +2231,11 @@ function show(tab){
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
   if (tab !== 'scan') stopScan();
 }
+/* Dans l'univers Animaux, « Mes animaux » ouvre les fiches des animaux, pas les profils des humains */
+document.addEventListener('click', e => {
+  const b = e.target.closest('nav button[data-tab="table"]');
+  if (b && uCour() === 'n' && window.MODE && MODE.petList){ e.stopPropagation(); e.preventDefault(); MODE.petList(); }
+}, true);
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
 
 /* ---------- Accueil ---------- */
