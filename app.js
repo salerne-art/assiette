@@ -1378,6 +1378,14 @@ function stopScan(now){
 }
 function found(code){ stopScan(); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} lookup(code); }
 $('#scan-btn').addEventListener('click', startScan);
+/* L'assiette elle-même lance le scan : c'est là que le doigt va naturellement. En Mode, elle ouvre la photo de l'étiquette. */
+(function(){
+  const vf = $('#viewfinder');
+  const go = () => { if (uCour() === 'v' && !scanning) return $('#ing-photo-btn').click(); startScan(); };
+  vf.addEventListener('click', go);
+  vf.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
+  vf.addEventListener('pointerdown', () => { if (!scanning && !BS() && uCour() !== 'v' && navigator.mediaDevices) getCam().catch(() => {}); }, {passive: true});
+})();
 /* La caméra commence à s'ouvrir dès que le doigt touche le bouton, avant même qu'il se lève. */
 $('#scan-btn').addEventListener('pointerdown', () => { if (!scanning && !BS() && navigator.mediaDevices) getCam().catch(() => {}); }, {passive: true});
 $('#code-form').addEventListener('submit', e => { e.preventDefault(); const v = $('#code').value.replace(/\D/g,''); if (v.length >= 8) lookup(v); else status(T('Un code-barres compte 8 ou 13 chiffres.')); });
@@ -2292,7 +2300,8 @@ const ABONNEMENT = {
   montrerTotal: false,     // la case « Accès total » (scanner l'assiette) reste cachée tant que false
   montrerMembre: false,    // fonctions Membre cachées au public jusqu'au lancement ; aperçu privé : ouvrir l'appli avec #apercu
   essai: {c: 2, m: 2, v: 2, n: 0},   // analyses détaillées offertes par univers (Corps, Maison, Mode, Animaux)
-  prixMembre: '12 € par an',
+  /* Prix fondateur : 12 € par an pour les Membres de la première année de lancement, gardé tant qu'ils restent Membres ; ensuite 15 € par an pour les nouveaux Membres */
+  get prixMembre(){ return LANG === 'en' ? '€12 a year instead of €15: founder price, kept for as long as you stay a Member' : '12 € par an au lieu de 15 € : prix fondateur, gardé tant que vous restez Membre'; },
   lienOffres: 'https://recettesanshistamine.fr/recettes.html#offres',
   cle: {kty: 'EC', crv: 'P-256', x: 'cRwKFo9-16LAGyRM-XmyGmkviLxZ0a2ez5ZK7bj0wB4', y: '8IPPaIczdM3YXwekfxn073erlCzGmXeOaLu4StRatZI'}
 };

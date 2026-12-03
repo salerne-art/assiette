@@ -59,6 +59,10 @@ textarea{min-height:120px;resize:vertical}
 #viewfinder.live video{opacity:1}
 #viewfinder .hint{position:relative;text-align:center;color:var(--muted);font-size:15px;padding:0 22%}
 #viewfinder.live .hint{display:none}
+#viewfinder{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#viewfinder .tap{position:absolute;left:0;right:0;bottom:17%;margin:0;text-align:center;font-weight:800;font-size:14px;color:var(--accent)}
+#viewfinder.live .tap,#viewfinder.on .tap{display:none}
+#viewfinder:active{transform:scale(.985)}
 #viewfinder::after{content:"";position:absolute;left:18%;right:18%;top:50%;height:2px;background:var(--accent);opacity:0;box-shadow:0 0 12px var(--accent)}
 #viewfinder.live::after{opacity:.9;animation:sweep 2.2s ease-in-out infinite}
 @keyframes sweep{0%,100%{transform:translateY(-60px)}50%{transform:translateY(60px)}}
@@ -201,7 +205,7 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
 <!-- Scanner -->
 <section class="view" id="v-scan">
   <div id="profilebar" class="profilebar"></div>
-  <div id="viewfinder"><video id="video" playsinline muted></video><p class="hint">Posez le code-barres dans l'assiette</p></div>
+  <div id="viewfinder" role="button" tabindex="0" aria-label="Toucher l'assiette pour scanner"><video id="video" playsinline muted></video><p class="hint">Posez le code-barres dans l'assiette</p><p class="tap">Touchez l'assiette</p></div>
   <p id="scan-status" aria-live="polite"></p>
   <button class="btn" id="scan-btn">Scanner un code-barres</button>
   <form id="code-form" class="row"><input id="code" inputmode="numeric" placeholder="Ou tapez les chiffres du code" aria-label="Code-barres"><button class="btn alt" style="width:auto;padding:0 20px;margin:0">OK</button></form>
@@ -313,15 +317,15 @@ button.ichip.me{border:2px solid var(--rouge);background:#fbe9e5;color:#9c3b2c}
   </form>
 </div></div>
 
-<script src="data.js?v=20261202c"></script>
-<script src="i18n.js?v=20261202c"></script>
-<script src="app.js?v=20261202c"></script>
-<script src="extension.js?v=20261202c"></script>
+<script src="data.js?v=20261203b"></script>
+<script src="i18n.js?v=20261203b"></script>
+<script src="app.js?v=20261203b"></script>
+<script src="extension.js?v=20261203b"></script>
 <script>
 /* Démarrage léger : Mode et Animaux (mode.js) se chargent en arrière-plan, juste après l'affichage,
    ou tout de suite si l'appli s'ouvre dans l'un de ces univers ou si on les touche avant. */
 (function(){
-  window.chargerMode = function(){ if (window.__mp) return window.__mp; return window.__mp = new Promise(function(ok){ var s = document.createElement('script'); s.src = 'mode.js?v=20261202c'; s.onload = ok; s.onerror = ok; document.body.appendChild(s); }); };
+  window.chargerMode = function(){ if (window.__mp) return window.__mp; return window.__mp = new Promise(function(ok){ var s = document.createElement('script'); s.src = 'mode.js?v=20261203b'; s.onload = ok; s.onerror = ok; document.body.appendChild(s); }); };
   var u; try { u = JSON.parse(localStorage.getItem('univers')); } catch(e){}
   var relancer = function(k){ var b = document.querySelector('.uni [data-u=' + k + ']'); if (b) b.click(); };
   if (u === 'v' || u === 'n') chargerMode().then(function(){ relancer(u); });

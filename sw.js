@@ -3,7 +3,7 @@
    - Scripts versionnés : copie du téléphone d'abord ; une nouvelle version arrive avec un nouveau numéro.
    - Outils de lecture (photo, code-barres) et polices : gardés après le premier téléchargement.
    - Bases de produits en ligne : jamais gardées ici (l'appli garde elle-même les produits déjà scannés). */
-const V = '20261202c';
+const V = '20261203b';
 const VERSION = 'assiette-' + V;
 /* Les scripts sont gardés sous leur nom versionné, exactement comme la page les demande : aucune attente réseau après une mise à jour. */
 const SHELL = ['./', 'index.html', ...['app.js', 'data.js', 'i18n.js', 'extension.js', 'mode.js'].map(f => f + '?v=' + V), 'logo.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'icon.svg', 'manifest.webmanifest'];
