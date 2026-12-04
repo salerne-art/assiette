@@ -10,7 +10,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const norm = s => ' ' + String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe').replace(/[^a-z0-9%]+/g, ' ').trim() + ' ';
 const store = {get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }};
 const track = n => { if (window.track) window.track(n); };
-function sheet(h){ $('#result-body').innerHTML = h; $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0; }
+function sheet(h){ if (window.VIGIL && /class="gauge|bigverdict/.test(h) && !h.includes('class="vigil"')) h += VIGIL(); $('#result-body').innerHTML = h; $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0; }
 
 /* ---------- Mode : les fibres ----------
    k : nat-v végétale, nat-a animale, art artificielle (cellulose de bois ou de plante, transformée chimiquement), syn synthétique (pétrole) */

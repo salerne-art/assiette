@@ -228,7 +228,7 @@ window.cleanOcr = cleanOcr;
 
 /* ---------- Analyse d'une composition (Corps, Maison) ---------- */
 let last = null;
-function openSheet(h){ $('#result-body').innerHTML = h; $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0; try { const v = $('#bigverdict'); if (v){ v.focus(); if (window.autoSpeak) window.autoSpeak(); } } catch(e){} }
+function openSheet(h){ if (window.VIGIL && /class="gauge|bigverdict/.test(h) && !h.includes('class="vigil"')) h += VIGIL(); $('#result-body').innerHTML = h; $('#result').hidden = false; document.body.classList.add('sheet-open'); $('#result').scrollTop = 0; try { const v = $('#bigverdict'); if (v){ v.focus(); if (window.autoSpeak) window.autoSpeak(); } } catch(e){} }
 function keysOf(pieces){ return [...new Set(pieces.flatMap(x => x.es.length ? x.es.map(e => 'e:' + e.id) : ['t:' + norm(x.p).trim()]))]; }
 
 function analyse({title, subtitle = '', img = '', text, code = '', u = univers, note = ''}){

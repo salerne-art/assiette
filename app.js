@@ -19,6 +19,9 @@ const NUT_WORDS  = ["Convient","Avec modération","Peu adapté","Pas adapté"].m
 const TAGS = {H:"Contient de l'histamine", L:"Libérateur d'histamine", D:"Bloqueur de DAO", A:"Autres amines", F:"Fermenté", P:"Fraîcheur décisive", C:"Maturé, affiné"};
 Object.keys(TAGS).forEach(k => TAGS[k] = T(TAGS[k]));
 const SOURCE = T('SOURCE', {d: SIGHI_EDITION});
+window.VIGIL = () => LANG === 'en'
+  ? '<div class="vigil"><b>Good to know:</b> the app reads compositions automatically, from open databases. Mistakes are possible, and some will only show up with time and use. Always reread the label, with the magnifier if needed, before trusting a product. With an allergy, this is essential. The app replaces neither your vigilance nor your common sense.</div>'
+  : '<div class="vigil"><b>À savoir :</b> l’appli lit les compositions automatiquement, à partir de bases ouvertes. Des erreurs sont possibles, et certaines n’apparaîtront qu’avec le temps et l’usage. Relisez toujours l’étiquette, avec la loupe si besoin, avant de faire confiance à un produit. En cas d’allergie, c’est indispensable. L’appli ne remplace ni votre vigilance, ni votre bon sens.</div>';
 
 /* ---------- Moteur d'analyse ---------- */
 const KW = [];
@@ -1053,6 +1056,7 @@ function renderResult(ev){
   if (det.length) h += `<details open><summary>${T('Pourquoi ce résultat')}</summary><ul class="why">${det.join('')}</ul></details>`;
 
   if (ev.questions.length) h += `<details ${ev.source === 'plat' ? 'open' : ''}><summary>${T('Questions à poser')}</summary><ul class="qs">${ev.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></details>`;
+  if (!ev.empty) h += VIGIL();
   if (ev.code){
     const fr = friendsWith(ev.code);
     if (fr.length) h += `<div class="soft"><b>✓ ${esc(LANG === 'en' ? 'In the trusted list of ' : 'Dans la liste de confiance de ')}${esc(fr.join(', '))}</b></div>`;
@@ -1085,8 +1089,11 @@ $('#result-body').addEventListener('click', e => {
     savePeople(); const y = $('#result').scrollTop; renderResult(lastEv); $('#result').scrollTop = y; renderSearch();
     return;
   }
+  if (e.target.closest('#trust-loupe')){ try { $('#loupe-btn').click(); } catch(_){} return; }
+  if (e.target.closest('#trust-ok')){ if (!isTrusted(lastEv.code)) toggleTrust(lastEv); const box = e.target.closest('[data-tcheck]'); const b = $('#trust'); if (b) b.textContent = LANG === 'en' ? 'My trusted product ✓' : 'Mon produit de confiance ✓'; if (box) box.remove(); return; }
   if (e.target.closest('#trust')){
     if (!MEMBRE.peut('membre') && !isTrusted(lastEv.code)){ const b = e.target.closest('#trust'); if (!b.nextElementSibling || !b.nextElementSibling.dataset.teaser){ b.insertAdjacentHTML('afterend', '<div data-teaser="1">' + MEMBRE.teaser(LANG === 'en' ? 'Remembering your trusted products' : 'Mémoriser vos produits de confiance') + '</div>'); } return; }
+    if (!isTrusted(lastEv.code)){ const b = e.target.closest('#trust'); if (!b.nextElementSibling || !b.nextElementSibling.dataset.tcheck){ const en = LANG === 'en'; b.insertAdjacentHTML('afterend', `<div class="vigil" data-tcheck="1"><p style="margin:0 0 8px"><b>${en ? 'Before adding it:' : 'Avant de l’ajouter :'}</b> ${en ? 'reread the ingredients on the label. The label is what counts.' : 'relisez les ingrédients sur l’étiquette. C’est elle qui fait foi.'}</p><button class="btn alt" type="button" id="trust-loupe">${en ? 'Open the magnifier' : 'Ouvrir la loupe'}</button><button class="btn" type="button" id="trust-ok">${en ? 'I checked the label, add it' : 'J’ai vérifié l’étiquette, ajouter'}</button></div>`); } return; }
     toggleTrust(lastEv); const b = e.target.closest('#trust'); b.textContent = isTrusted(lastEv.code) ? (LANG === 'en' ? 'My trusted product ✓' : 'Mon produit de confiance ✓') : (LANG === 'en' ? 'Add to my trusted products' : 'Ajouter à mes produits de confiance'); return;
   }
   if (e.target.closest('#keep')){
